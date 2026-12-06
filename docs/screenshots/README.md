@@ -1,34 +1,21 @@
 # Screenshot notes / 截图说明
 
-Screenshots in this directory are used by the READMEs and docs. The `en-*` files show the English UI; the others were captured in the Chinese UI.
+Screenshots in this directory are used by the READMEs, `screenshots.json` and the marketplace listing. All current shots were captured on 2026-12-06 from the shipped 1.0.2 build on macOS, in the night-sail (dark) theme and the Chinese UI, at 1440×810 after downscaling from 5120×2880 retina captures.
 
 | File | Content |
 | --- | --- |
-| `archive-window.png` | Story archive floating window in the Chinese dark theme |
-| `en-chapter-outline.png` | Chapter outline coverage and pacing indicators in the English light theme |
-| `en-library.png` | Bookshelf in English: book cards, covers, genres, word counts |
-| `en-editor.png` | Three-column writing desk in English: contents, prose, AI panel |
-| `en-editor-dark.png` | The current English writing desk in the night-sail theme |
-| `en-settings.png` | Settings → Model services in English, with an example custom DSH route |
-| `yanfield-in-dsh.gif` | 24-second DSH walkthrough (recorded in Chinese): shelf, desk, outline, codex, archives, context preview, reviewing and reverting an example edit, model routes |
-| `install-in-dsh.gif` | 14-second walkthrough of **Plugins → Add plugin** at 1440×900, recorded in an isolated DSH 0.2.2-rc.5 profile in Chinese with the light theme |
-| `install-in-dsh.png` | Still from the installation walkthrough for the website's reduced-motion view |
-| `dsh-workspace.jpg` | Marketplace hero image with the DSH sidebar |
-| `market-icon.png` | 192×192 marketplace icon rasterized from `icon.svg` |
-| `workspace.png` | Writing desk (rice-paper theme) |
-| `library.png` | Bookshelf (Chinese UI) |
-| `review-light.png` | Prose review: green insertions, red deletions, keep or revert per paragraph |
-| `settings-models.png` | Settings → Model services in Chinese, with an example custom DSH route |
-| `workspace-dark.png` | Writing desk (night-sail theme) |
-| `task-card.png` | AI task card with candidate prose and field-by-field note changes |
+| `clio-workspace.jpg` | Writing desk: contents, prose, formatting toolbar and the AI panel entry |
+| `clio-library.jpg` | Bookshelf: three books, covers, genres, word counts and last-opened time |
+| `clio-overview.jpg` | Book overview: stats, material canvas entry, collecting materials, book folder, volume progress |
+| `clio-canvas.jpg` | Material field canvas: volumes and chapters as nodes, structure lines, zoom controls |
+| `clio-review.jpg` | Review page: mechanical findings (empty / oversized / duplicate chapters) and the chapter list |
+| `clio-export.jpg` | Export page: Markdown download, Word, book folder, Obsidian and print/PDF |
+| `clio-settings-models.jpg` | Settings → Model services, showing the built-in providers plus a local LM Studio entry |
+| `market-icon.png` | 512×512 marketplace icon rasterized from `icon.svg` (blue pen) |
 
 Notes:
 
-- 官网画廊的六张截图（`workspace.png`、`workspace-dark.png`、`library.png`、`en-editor.png`、`en-editor-dark.png`、`en-library.png`）于 2026-11-17 使用源码构建，在隔离的 DSH 0.2.2-rc.3 示例环境中截取。AI 面板显示离线演示模式。
-- The six writing workspace and shelf screenshots used in the website gallery were recaptured on November 17, 2026 from the source build in an isolated DSH 0.2.2-rc.3 sample environment. The AI panel shows offline demo mode, not a live model response.
-- Screenshots use an isolated sample database; manuscripts are demo content.
-- The refreshed screenshots make no model requests and contain no account credentials, real manuscripts, or personal account balances.
-- Static screenshots are captured at 1440×900 and cropped to the panel area.
-- Regenerate static screenshots at the same size and theme, and keep them under 300 KB.
-- Both GIFs keep the DSH sidebar visible and include captions. The product tour is 1440×960. The installation walkthrough is 1440×900.
+- The screenshots contain no API keys, account balances, personal paths or third-party manuscripts. The sample book is Robert McKee's *Story* imported by the owner for personal study; its copyright notice is kept inside the book.
+- Static screenshots are 1440 px wide and under 300 KB each; keep new ones at the same size and theme.
+- The UI is Chinese in these shots; English screenshots (`en-*`) are still to be recaptured.
 - [`screenshots.json`](../../screenshots.json) controls the marketplace gallery and its order.

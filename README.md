@@ -59,7 +59,7 @@
 2. 在 **包名或地址** 中输入 `dsh-clio`，点击 **安装**。
 3. 安装后如果出现 **立即启用**，点击它。左侧导航出现 **起笔** 后即可打开。如果 DSH 提示重启，完全退出后重新打开。版本与构建时间可在 **起笔 → 设置 → 关于** 查看。
 
-![起笔在 DeepSeek Harness 中的三栏写作台](docs/screenshots/dsh-workspace.jpg)
+![起笔 Clio 的写作台：目录、正文与 AI 助手](docs/screenshots/clio-workspace.jpg)
 
 约 14 秒，中文浅色界面。点击动图可看原图。
 
@@ -87,7 +87,7 @@
 
 > 界面截图仍是砚田时期的旧图，素材场、伴写、校对与输出等新界面待补拍；以实际界面为准。
 
-![书架](docs/screenshots/library.png)
+![书架：作品卡片、封面与进度](docs/screenshots/clio-library.jpg)
 
 **写作**
 
@@ -114,7 +114,7 @@
 - 助手根据本轮指令查找和读取资料，再生成待审阅的改动。批量改动的成功项可以先审阅，失败项可在「执行记录」查看。需要从新稿整理资料时，可在同一条指令里提出，候选会附上可核对的正文引文
 - 支持把常用指令存成提示词预设。工具栏「AI 助手」的续写、扩写、润色和去 AI 味快捷任务会使用对应的预设
 
-![正文审阅：绿色新增、红色删除，逐段决定保留或还原](docs/screenshots/review-light.png)
+![校对：空章、超长章与重名章会被一眼挑出来](docs/screenshots/clio-review.jpg)
 
 ## AI 与费用
 
@@ -126,11 +126,15 @@
 
 ## 截图
 
-| 书架 | 深色写作台 |
+| 书架 | 写作台 |
 | --- | --- |
-| [![书架：作品卡片与封面底色](docs/screenshots/library.png)](docs/screenshots/library.png) | [![写作台三栏](docs/screenshots/dsh-workspace.jpg)](docs/screenshots/dsh-workspace.jpg) |
+| [![书架：作品卡片与封面底色](docs/screenshots/clio-library.jpg)](docs/screenshots/clio-library.jpg) | [![写作台：目录、正文与 AI 助手](docs/screenshots/clio-workspace.jpg)](docs/screenshots/clio-workspace.jpg) |
 
-更多：[模型服务设置](docs/screenshots/settings-models.png) · [截图说明](docs/screenshots/README.md)
+| 素材场画布 | 输出 |
+| --- | --- |
+| [![素材场：卷、章与素材在同一张画布上](docs/screenshots/clio-canvas.jpg)](docs/screenshots/clio-canvas.jpg) | [![输出：Markdown、Word、文件夹、Obsidian 与打印](docs/screenshots/clio-export.jpg)](docs/screenshots/clio-export.jpg) |
+
+更多：[作品概览](docs/screenshots/clio-overview.jpg) · [模型服务设置（含本地模型）](docs/screenshots/clio-settings-models.jpg) · [截图说明](docs/screenshots/README.md)
 
 ## 数据与备份
 

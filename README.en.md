@@ -51,7 +51,7 @@ Requires DeepSeek Harness `>=0.2.1-rc.5`.
 2. Enter `dsh-clio` in **Package name or address** and click **Install**.
 3. Click **Enable now** if prompted, then open **Clio** from the left sidebar. If DSH prompts you to restart, quit Harness completely and reopen it. Find the version and build time under **Clio → Settings → About**.
 
-![Clio workspace inside DeepSeek Harness](docs/screenshots/dsh-workspace.jpg)
+![Clio writing desk: contents, prose and the AI panel](docs/screenshots/clio-workspace.jpg)
 
 About 14 seconds, recorded in the Chinese interface with the light theme. Click the GIF for full size.
 
@@ -115,7 +115,7 @@ Pick a model in Clio's Model services or in the writing assistant. Models are gr
 
 ## Screenshots
 
-More: [shelf](docs/screenshots/library.png) · [writing desk](docs/screenshots/dsh-workspace.jpg) · [screenshot notes](docs/screenshots/README.md)
+More: [shelf](docs/screenshots/clio-library.jpg) · [writing desk](docs/screenshots/clio-workspace.jpg) · [material canvas](docs/screenshots/clio-canvas.jpg) · [export](docs/screenshots/clio-export.jpg) · [screenshot notes](docs/screenshots/README.md)
 
 ## Data and backup
 

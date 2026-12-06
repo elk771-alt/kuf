@@ -32,7 +32,7 @@ async function initialize(): Promise<void> {
   ensureDemoProvider();
   ensureEnvProviders();
   await ensureHarnessProvider();
-  if (firstRun) cleanupLegacyDemos();
+  cleanupLegacyDemos();
   ready = true;
 }
 
@@ -172,7 +172,7 @@ function cleanupLegacyDemos(): void {
       novel.author === "起笔示例" ||
       novel.title === "长夜行" ||
       novel.title === "潮信" ||
-      ((novel.tags ?? []).includes("节选") && novel.title.startsWith("故事：材质"));
+      ((novel.tags ?? []).includes("示例") && (novel.tags ?? []).includes("节选"));
     if (legacy) repo.deleteNovel(novel.id);
   }
 }

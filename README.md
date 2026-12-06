@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="icon.svg" alt="起笔：宣纸方块上的朱红田字格与一笔墨点" width="88" height="88">
+<img src="icon.svg" alt="起笔：浅蓝圆角底上的一支蓝色钢笔" width="88" height="88">
 
 # 起笔 Clio
 
@@ -11,12 +11,16 @@
 
 [![DSH 版本](https://img.shields.io/badge/DSH-%E2%89%A5%200.2.1--rc.5-4f7864?style=flat-square)](#安装)
 [![构建用 Node](https://img.shields.io/badge/Node-%E2%89%A5%2022.19-4f7864?style=flat-square)](https://nodejs.org)
-![版本](https://img.shields.io/badge/version-1.0.0-a97f2b&style=flat-square)
+![版本](https://img.shields.io/badge/version-1.0.2-a97f2b&style=flat-square)
 [![许可](https://img.shields.io/badge/license-PolyForm%20Noncommercial-a97f2b?style=flat-square)](LICENSE)
 
 [安装](#安装) · [第一次使用](#第一次使用) · [功能](#功能) · [AI 与费用](#ai-与费用) · [截图](#截图) · [数据与备份](#数据与备份) · [排障](#排障) · [开发](#开发) · [English](README.en.md)
 
 </div>
+
+> [!TIP]
+> **第一次用？三步装好：** ① 下载 Releases 里的 `dsh-clio-*.tgz`；② Harness 左下角 **Plugins → Add plugin** 选这个包；③ 完全退出 Harness 再打开，侧栏点「起笔 Clio」。
+> 图文步骤与常见问题见 [INSTALL.md](INSTALL.md)。不需要命令行，不需要装 Node。
 
 > [!NOTE]
 > 起笔还在打磨中，界面与行为会继续调整。遇到问题、有想法，欢迎在 [Issues](https://github.com/elk771-alt/kuf/issues/new/choose) 里说——用「Bug 报告 / 功能建议」模板带上环境与复现步骤会快很多；也可以直接发邮件到 **elk771@gmail.com**（主题写「起笔 Clio 反馈」），我会逐条看。也欢迎直接提 PR。目前项目由我一人维护，难免有疏漏，感谢你的理解与包涵~

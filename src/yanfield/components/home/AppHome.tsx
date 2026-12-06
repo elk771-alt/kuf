@@ -7,7 +7,7 @@ import { useT } from "@/lib/i18n";
 const HELP = [
   {
     title: "打开一本书",
-    detail: "进书架后打开已有的作品，或新建一本。示例《故事》节选可以直接打开。",
+    detail: "进书架后打开已有的作品，或新建一本。",
   },
   {
     title: "在章节里写",

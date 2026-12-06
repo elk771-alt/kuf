@@ -13,7 +13,7 @@
 
 ## 方式二：下载安装包
 
-1. 下载安装包：[`releases/dsh-clio-1.0.4.tgz`](releases/dsh-clio-1.0.4.tgz)（点开页面右上角 **Download**）。
+1. 下载安装包：[`releases/dsh-clio-1.0.5.tgz`](releases/dsh-clio-1.0.5.tgz)（点开页面右上角 **Download**）。
 2. Harness → 左下角 **Plugins** → **Add plugin**，选择刚下载的 `.tgz` 文件。
 3. 完全退出 Harness 再打开；侧栏出现「起笔 Clio」。
 

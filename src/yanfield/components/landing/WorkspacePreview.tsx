@@ -8,7 +8,7 @@ import styles from "./PublicIntro.module.css";
 export function WorkspacePreview() {
   const [review,setReview]=useState(false),[kept,setKept]=useState(true);
   return <div className={styles.liveWorkspace}>
-    <div className={styles.liveTop}><span>起笔 / 故事</span><span>第1章 · 故事问题</span><span><i/>示例节选</span></div>
+    <div className={styles.liveTop}><span>起笔 / 手稿</span><span>第1章 · 起笔</span><span><i/>写作台</span></div>
     <aside className={styles.liveLibrary}><div className={styles.liveTabs}><span>目录</span><span className={styles.liveActive}>设定</span><span>档案</span></div><p className={styles.liveGroup}>角色 <span>02</span></p>
       <div className={styles.liveMaterial}><MaterialPreview kind="character" fields={{name:"周晚",identity:"渡口的记账人",personality:"话少，遇事先核对记录。",goals:"查清那封重复出现的来信。",tags:["记账人"]}}/></div>
       <div className={styles.liveMaterial}><MaterialPreview kind="character" fields={{name:"小满",identity:"替晚记送信的姑娘",speechStyle:"简短直接，话到嘴边总留半句。",tags:["送信人"]}}/></div>

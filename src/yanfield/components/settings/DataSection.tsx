@@ -59,8 +59,6 @@ export function DataSection({ saveSettings }: { saveSettings: () => Promise<void
   const [newTitle, setNewTitle] = React.useState("");
   const [volumeTitle, setVolumeTitle] = React.useState("");
 
-  const [demoOpen, setDemoOpen] = React.useState(false);
-  const [demoLoading, setDemoLoading] = React.useState(false);
 
   const novels = novelsApi.data?.items ?? [];
   const importWords = chapters.reduce((sum, chapter) => sum + countWords(chapter.content), 0);
@@ -137,26 +135,7 @@ export function DataSection({ saveSettings }: { saveSettings: () => Promise<void
     }
   };
 
-  const createDemo = async () => {
-    setDemoLoading(true);
-    try {
-      await saveGuard.flush();
-      const novel = await apiPost<Novel>("/api/demo", {});
-      notifyDataChanged("novels");
-      void novelsApi.refresh();
-      toast({ title: tr("示例已生成"), description: tr("《故事》节选可以直接打开。"), tone: "success" });
-      setDemoOpen(false);
-      router.push(`/novel/${novel.id}`);
-    } catch (cause) {
-      toast({
-        title: tr("生成失败"),
-        description: cause instanceof Error ? cause.message : tr("请稍后再试"),
-        tone: "error",
-      });
-    } finally {
-      setDemoLoading(false);
-    }
-  };
+;
 
   const openNovel = (novelId: string) => {
     void navigateAfterSaving(saveGuard.flush, () => router.push(`/novel/${novelId}`)).catch((cause) => {
@@ -433,30 +412,6 @@ export function DataSection({ saveSettings }: { saveSettings: () => Promise<void
         ) : null}
       </Card>
 
-      <Card className="border-danger/25 p-4">
-        <h3 className="flex items-center gap-1.5 text-[13px] font-medium text-danger">
-          <TriangleAlert className="size-3.5" aria-hidden />
-          {tr("危险区")}
-        </h3>
-        <p className="mt-1.5 text-[11.5px] leading-5 text-ink-3">
-          {tr("重新生成示例《故事》节选：会新增一本演示用的书（两章片段），不会删除你已有的内容。")}
-        </p>
-        <div className="mt-2.5 flex flex-wrap gap-2">
-          <Button variant="danger" size="sm" icon={<RefreshCw className="size-3.5" />} onClick={() => setDemoOpen(true)}>
-            {tr("重新生成示例作品")}
-          </Button>
-        </div>
-      </Card>
-
-      <ConfirmDialog
-        open={demoOpen}
-        title={tr("重新生成示例作品")}
-        description={tr("会创建一本新的示例《故事》节选，不影响现有作品。")}
-        confirmText={tr("生成示例")}
-        loading={demoLoading}
-        onConfirm={() => void createDemo()}
-        onClose={() => setDemoOpen(false)}
-      />
     </div>
   );
 }

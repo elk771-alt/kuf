@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { BookOpenText, Plus, RotateCcw, Sparkles, TriangleAlert } from "lucide-react";
+import { BookOpenText, Plus, RotateCcw, TriangleAlert } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { Button, ConfirmDialog, EmptyState, useToast } from "@/components/ui/kit";
 import { apiDelete, apiGet, apiPost, notifyDataChanged, useApi, useDataChanged } from "@/lib/client/api";
@@ -50,7 +50,6 @@ export default function LibraryPage() {
   const [editing, setEditing] = React.useState<NovelListItem | null>(null);
   const [deleting, setDeleting] = React.useState<NovelListItem | null>(null);
   const [deleteLoading, setDeleteLoading] = React.useState(false);
-  const [demoLoading, setDemoLoading] = React.useState(false);
 
   const novels = React.useMemo<NovelListItem[]>(() => {
     const items = data?.items ?? [];
@@ -119,19 +118,7 @@ export default function LibraryPage() {
     );
   }, [novels]);
 
-  const createDemo = async () => {
-    setDemoLoading(true);
-    try {
-      const created = extractNovel(await apiPost<Novel | { novel: Novel }>("/api/demo"));
-      notifyDataChanged("novels");
-      await refresh();
-      toast({ title: tr("示例作品已创建"), description: tr("《{title}》已放进书架", { title: created.title }), tone: "success" });
-    } catch (cause) {
-      toast({ title: tr("创建示例作品失败"), description: errorMessage(cause), tone: "error" });
-    } finally {
-      setDemoLoading(false);
-    }
-  };
+;
 
   const confirmDelete = async () => {
     if (!deleting) return;
@@ -178,15 +165,6 @@ export default function LibraryPage() {
           </div>
           <div className="flex items-center gap-2">
             <Button
-              variant="secondary"
-              icon={<Sparkles className="size-4" />}
-              onClick={createDemo}
-              loading={demoLoading}
-              className="hidden sm:inline-flex"
-            >
-              {tr("示例作品")}
-            </Button>
-            <Button
               variant="primary"
               icon={<Plus className="size-4" />}
               onClick={() => setCreateOpen(true)}
@@ -231,16 +209,11 @@ export default function LibraryPage() {
               <EmptyState
                 icon={<BookOpenText className="size-7" />}
                 title={tr("书架还是空的")}
-                description={tr("写一本自己的书，或者先创建示例《故事》节选，看看长篇在起笔里长什么样。")}
+                description={tr("书架是空的。新建一本，从第一段开始写。")}
                 action={
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setCreateOpen(true)}>
-                      {tr("新建作品")}
-                    </Button>
-                    <Button variant="secondary" icon={<Sparkles className="size-4" />} onClick={createDemo} loading={demoLoading}>
-                      {tr("创建示例作品")}
-                    </Button>
-                  </div>
+                  <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setCreateOpen(true)}>
+                    {tr("新建作品")}
+                  </Button>
                 }
               />
             </div>

@@ -104,6 +104,9 @@ export function CompanionSection() {
         <p className="text-[11.5px] leading-4 text-ink-3">
           {tr("上文越长越能接住伏笔和人物关系，但请求更慢、消耗更多；一般 1200 字够用。")}
         </p>
+        <p className="text-[11.5px] leading-4 text-ink-3">
+          {tr("本地模型第一次调用要几秒加载。状态条会显示「模型准备中」，加载完成显示「已就绪」。")}
+        </p>
       </Card>
 
       <Card className="space-y-3 p-4">

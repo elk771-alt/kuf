@@ -224,6 +224,12 @@ export function streamCompose(
 }
 
 /** 伴写：把光标前正文交给模型，返回一小段可直接贴出的续写 */
+export interface CompletionResult {
+  text: string;
+  provider: string;
+  model: string;
+}
+
 export async function requestCompletion(
   req: {
     novelId: string;
@@ -234,15 +240,19 @@ export async function requestCompletion(
     customStyle?: string;
   },
   signal?: AbortSignal,
-): Promise<string> {
+): Promise<CompletionResult> {
   const res = await fetch(apiUrl("/api/ai/complete"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...req, locale: getClioLocale() }),
     signal,
   });
-  const data = await parseResponse<{ text?: unknown }>(res);
-  return typeof data?.text === "string" ? data.text.trim() : "";
+  const data = await parseResponse<{ text?: unknown; provider?: unknown; model?: unknown }>(res);
+  return {
+    text: typeof data?.text === "string" ? data.text.trim() : "",
+    provider: typeof data?.provider === "string" ? data.provider : "",
+    model: typeof data?.model === "string" ? data.model : "",
+  };
 }
 
 /** 文风档案：把写作样本交给模型析出守则（style-analysis 事件） */

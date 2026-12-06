@@ -279,6 +279,15 @@ export function EditorCanvas(props: EditorCanvasProps) {
 
   const companionErrorShown = React.useRef(false);
   const [companionError, setCompanionError] = React.useState<string | null>(null);
+  /** 模型状态提示：加载中 / 已就绪（显示几秒后自动收起） */
+  const [companionState, setCompanionState] = React.useState<{ phase: "loading" | "ready"; model?: string } | null>(null);
+  const companionStateTimer = React.useRef<number | undefined>(undefined);
+
+  React.useEffect(() => {
+    if (companionState?.phase !== "ready") return;
+    const timer = window.setTimeout(() => setCompanionState((current) => (current?.phase === "ready" ? null : current)), 6000);
+    return () => window.clearTimeout(timer);
+  }, [companionState]);
 
   React.useEffect(() => {
     if (!editor) return;
@@ -313,8 +322,12 @@ export function EditorCanvas(props: EditorCanvasProps) {
       if (tail.trim().length < 12) return;
 
       inFlight = new AbortController();
+      window.clearTimeout(companionStateTimer.current);
+      companionStateTimer.current = window.setTimeout(() => {
+        if (!disposed && !editor.isDestroyed) setCompanionState({ phase: "loading" });
+      }, 700);
       try {
-        const text = await requestCompletion(
+        const result = await requestCompletion(
           {
             novelId,
             chapterId,
@@ -325,14 +338,28 @@ export function EditorCanvas(props: EditorCanvasProps) {
           },
           inFlight.signal,
         );
-        if (disposed || editor.isDestroyed || !text) return;
-        const current = editor.state.selection;
-        if (!current.empty || current.$from.parentOffset < current.$from.parent.content.size) return;
-        if (currentGhost(editor)) return;
+        window.clearTimeout(companionStateTimer.current);
+        if (disposed || editor.isDestroyed) return;
+        if (result.text) {
+          const current = editor.state.selection;
+          if (current.empty && current.$from.parentOffset >= current.$from.parent.content.size && !currentGhost(editor)) {
+            editor.commands.showGhost(result.text);
+          }
+        }
         setCompanionError(null);
         companionErrorShown.current = false;
-        editor.commands.showGhost(text);
+        setCompanionState({ phase: "ready", model: result.model || result.provider });
+        const readyKey = `clio:companion-ready:${result.model || result.provider}`;
+        try {
+          if (!window.sessionStorage.getItem(readyKey)) {
+            window.sessionStorage.setItem(readyKey, "1");
+            toast({ title: tr("模型已就绪"), description: result.model || result.provider, tone: "success", duration: 4000 });
+          }
+        } catch {
+          /* sessionStorage 不可用时忽略 */
+        }
       } catch (error) {
+        window.clearTimeout(companionStateTimer.current);
         if (disposed || inFlight?.signal.aborted) return;
         // 出错后歇 15 秒再试，避免每 1.5 秒重复请求同一个坏配置。
         retryAfter = Date.now() + 15000;
@@ -362,6 +389,7 @@ export function EditorCanvas(props: EditorCanvasProps) {
     const timer = window.setInterval(() => void tick(), 400);
     return () => {
       disposed = true;
+      window.clearTimeout(companionStateTimer.current);
       window.clearInterval(timer);
       editor.off("update", onEdit);
     };
@@ -610,6 +638,25 @@ export function EditorCanvas(props: EditorCanvasProps) {
           >
             <X className="size-3.5" />
           </button>
+        </div>
+      ) : null}
+
+      {companionState ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-14 z-10 flex justify-center">
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] shadow-xs backdrop-blur",
+              companionState.phase === "ready"
+                ? "border-accent/30 bg-accent-soft/80 text-accent"
+                : "border-line bg-surface/90 text-ink-3",
+            )}
+            role="status"
+          >
+            <span className={cn("size-1.5 rounded-full", companionState.phase === "ready" ? "bg-accent" : "animate-pulse bg-ink-4")} aria-hidden />
+            {companionState.phase === "ready"
+              ? tr("伴写已就绪：{model}", { model: companionState.model ?? "" })
+              : tr("模型准备中…")}
+          </span>
         </div>
       ) : null}
 

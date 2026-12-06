@@ -11,7 +11,7 @@
 
 [![DSH 版本](https://img.shields.io/badge/DSH-%E2%89%A5%200.2.1--rc.5-4f7864?style=flat-square)](#安装)
 [![构建用 Node](https://img.shields.io/badge/Node-%E2%89%A5%2022.19-4f7864?style=flat-square)](https://nodejs.org)
-![版本](https://img.shields.io/badge/version-1.0.7-a97f2b&style=flat-square)
+![版本](https://img.shields.io/badge/version-1.0.8-a97f2b&style=flat-square)
 [![npm](https://img.shields.io/npm/v/dsh-clio?style=flat-square&color=4f7864)](https://www.npmjs.com/package/dsh-clio)
 [![许可](https://img.shields.io/badge/license-PolyForm%20Noncommercial-a97f2b?style=flat-square)](LICENSE)
 
@@ -20,7 +20,7 @@
 </div>
 
 > [!TIP]
-> **一分钟装好：** ① Harness 左下角 **Plugins** → 添加插件，输入包名 `dsh-clio` 安装；或者下载 [`releases/dsh-clio-1.0.7.tgz`](releases/dsh-clio-1.0.7.tgz) 用 **Add plugin** 选文件；② 完全退出 Harness 再打开；③ 侧栏点「起笔 Clio」。
+> **一分钟装好：** ① Harness 左下角 **Plugins** → 添加插件，输入包名 `dsh-clio` 安装；或者下载 [`releases/dsh-clio-1.0.8.tgz`](releases/dsh-clio-1.0.8.tgz) 用 **Add plugin** 选文件；② 完全退出 Harness 再打开；③ 侧栏点「起笔 Clio」。
 > 图文步骤与常见问题见 [INSTALL.md](INSTALL.md)。不需要命令行，不需要装 Node。
 
 > [!NOTE]

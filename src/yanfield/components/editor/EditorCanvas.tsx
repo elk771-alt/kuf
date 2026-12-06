@@ -285,6 +285,12 @@ export function EditorCanvas(props: EditorCanvasProps) {
     if (!companion) {
       editor.commands.clearGhost();
       setCompanionError(null);
+      // 开关关着时不做任何请求，但留一条日志，排查「没反应」时能立刻看出是关掉了。
+      void apiPost("/api/diagnostics/log", {
+        level: "info",
+        scope: "companion",
+        message: "伴写开关关闭（顶栏羽毛或 Alt+B 可重新开启）",
+      }).catch(() => undefined);
       return;
     }
     let disposed = false;

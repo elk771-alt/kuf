@@ -4,7 +4,7 @@
 
 ## 方式一：下载安装包（推荐，不需要命令行）
 
-1. 打开本仓库的 **Releases** 页，下载最新的 `dsh-clio-*.tgz`（也可以直接用仓库根目录里的包）。
+1. 下载安装包：[`releases/dsh-clio-1.0.2.tgz`](releases/dsh-clio-1.0.2.tgz)（点开页面右上角 **Download**）。
 2. 打开 DeepSeek Harness → 左下角 **Plugins**（插件）。
 3. 点 **Add plugin**（添加插件），选择刚下载的 `.tgz` 文件。
 4. 安装完成后**完全退出 Harness 再打开**（⌘Q / 右上角退出，不是关窗口）。

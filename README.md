@@ -19,7 +19,7 @@
 </div>
 
 > [!TIP]
-> **第一次用？三步装好：** ① 下载 Releases 里的 `dsh-clio-*.tgz`；② Harness 左下角 **Plugins → Add plugin** 选这个包；③ 完全退出 Harness 再打开，侧栏点「起笔 Clio」。
+> **第一次用？三步装好：** ① 下载 [`releases/dsh-clio-1.0.2.tgz`](releases/dsh-clio-1.0.2.tgz)；② Harness 左下角 **Plugins → Add plugin** 选这个包；③ 完全退出 Harness 再打开，侧栏点「起笔 Clio」。
 > 图文步骤与常见问题见 [INSTALL.md](INSTALL.md)。不需要命令行，不需要装 Node。
 
 > [!NOTE]

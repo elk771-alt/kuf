@@ -11,7 +11,7 @@
 
 [![DSH 版本](https://img.shields.io/badge/DSH-%E2%89%A5%200.2.1--rc.5-4f7864?style=flat-square)](#安装)
 [![构建用 Node](https://img.shields.io/badge/Node-%E2%89%A5%2022.19-4f7864?style=flat-square)](https://nodejs.org)
-![版本](https://img.shields.io/badge/version-1.0.2-a97f2b&style=flat-square)
+![版本](https://img.shields.io/badge/version-1.0.3-a97f2b&style=flat-square)
 [![npm](https://img.shields.io/npm/v/dsh-clio?style=flat-square&color=4f7864)](https://www.npmjs.com/package/dsh-clio)
 [![许可](https://img.shields.io/badge/license-PolyForm%20Noncommercial-a97f2b?style=flat-square)](LICENSE)
 
@@ -20,7 +20,7 @@
 </div>
 
 > [!TIP]
-> **一分钟装好：** ① Harness 左下角 **Plugins** → 添加插件，输入包名 `dsh-clio` 安装；或者下载 [`releases/dsh-clio-1.0.2.tgz`](releases/dsh-clio-1.0.2.tgz) 用 **Add plugin** 选文件；② 完全退出 Harness 再打开；③ 侧栏点「起笔 Clio」。
+> **一分钟装好：** ① Harness 左下角 **Plugins** → 添加插件，输入包名 `dsh-clio` 安装；或者下载 [`releases/dsh-clio-1.0.3.tgz`](releases/dsh-clio-1.0.3.tgz) 用 **Add plugin** 选文件；② 完全退出 Harness 再打开；③ 侧栏点「起笔 Clio」。
 > 图文步骤与常见问题见 [INSTALL.md](INSTALL.md)。不需要命令行，不需要装 Node。
 
 > [!NOTE]
@@ -58,7 +58,7 @@
 2. 在 **包名或地址** 中输入 `dsh-clio`，点击 **安装**。
 3. 安装后如果出现 **立即启用**，点击它。左侧导航出现 **起笔** 后即可打开。如果 DSH 提示重启，完全退出后重新打开。版本与构建时间可在 **起笔 → 设置 → 关于** 查看。
 
-![起笔 Clio 的写作台：目录、正文与 AI 助手](docs/screenshots/clio-workspace.jpg)
+![起笔 Clio 的写作台：目录、正文与 AI 助手](https://raw.githubusercontent.com/elk771-alt/kuf/main/docs/screenshots/clio-workspace.jpg)
 
 约 14 秒，中文浅色界面。点击动图可看原图。
 
@@ -86,7 +86,7 @@
 
 > 界面截图仍是砚田时期的旧图，素材场、伴写、校对与输出等新界面待补拍；以实际界面为准。
 
-![书架：作品卡片、封面与进度](docs/screenshots/clio-library.jpg)
+![书架：作品卡片、封面与进度](https://raw.githubusercontent.com/elk771-alt/kuf/main/docs/screenshots/clio-library.jpg)
 
 **写作**
 
@@ -113,7 +113,7 @@
 - 助手根据本轮指令查找和读取资料，再生成待审阅的改动。批量改动的成功项可以先审阅，失败项可在「执行记录」查看。需要从新稿整理资料时，可在同一条指令里提出，候选会附上可核对的正文引文
 - 支持把常用指令存成提示词预设。工具栏「AI 助手」的续写、扩写、润色和去 AI 味快捷任务会使用对应的预设
 
-![校对：空章、超长章与重名章会被一眼挑出来](docs/screenshots/clio-review.jpg)
+![校对：空章、超长章与重名章会被一眼挑出来](https://raw.githubusercontent.com/elk771-alt/kuf/main/docs/screenshots/clio-review.jpg)
 
 ## AI 与费用
 
@@ -127,13 +127,13 @@
 
 | 书架 | 写作台 |
 | --- | --- |
-| [![书架：作品卡片与封面底色](docs/screenshots/clio-library.jpg)](docs/screenshots/clio-library.jpg) | [![写作台：目录、正文与 AI 助手](docs/screenshots/clio-workspace.jpg)](docs/screenshots/clio-workspace.jpg) |
+| [![书架：作品卡片与封面底色](https://raw.githubusercontent.com/elk771-alt/kuf/main/docs/screenshots/clio-library.jpg)](https://raw.githubusercontent.com/elk771-alt/kuf/main/docs/screenshots/clio-library.jpg) | [![写作台：目录、正文与 AI 助手](https://raw.githubusercontent.com/elk771-alt/kuf/main/docs/screenshots/clio-workspace.jpg)](https://raw.githubusercontent.com/elk771-alt/kuf/main/docs/screenshots/clio-workspace.jpg) |
 
 | 素材场画布 | 输出 |
 | --- | --- |
-| [![素材场：卷、章与素材在同一张画布上](docs/screenshots/clio-canvas.jpg)](docs/screenshots/clio-canvas.jpg) | [![输出：Markdown、Word、文件夹、Obsidian 与打印](docs/screenshots/clio-export.jpg)](docs/screenshots/clio-export.jpg) |
+| [![素材场：卷、章与素材在同一张画布上](https://raw.githubusercontent.com/elk771-alt/kuf/main/docs/screenshots/clio-canvas.jpg)](https://raw.githubusercontent.com/elk771-alt/kuf/main/docs/screenshots/clio-canvas.jpg) | [![输出：Markdown、Word、文件夹、Obsidian 与打印](https://raw.githubusercontent.com/elk771-alt/kuf/main/docs/screenshots/clio-export.jpg)](https://raw.githubusercontent.com/elk771-alt/kuf/main/docs/screenshots/clio-export.jpg) |
 
-更多：[作品概览](docs/screenshots/clio-overview.jpg) · [模型服务设置（含本地模型）](docs/screenshots/clio-settings-models.jpg) · [截图说明](docs/screenshots/README.md)
+更多：[作品概览](https://raw.githubusercontent.com/elk771-alt/kuf/main/docs/screenshots/clio-overview.jpg) · [模型服务设置（含本地模型）](https://raw.githubusercontent.com/elk771-alt/kuf/main/docs/screenshots/clio-settings-models.jpg) · [截图说明](docs/screenshots/README.md)
 
 ## 数据与备份
 

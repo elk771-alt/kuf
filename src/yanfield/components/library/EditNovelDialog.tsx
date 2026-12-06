@@ -162,7 +162,7 @@ export function EditNovelDialog({ open, novel, focusField = "title", onClose, on
           maxLength={80}
           value={form.title}
           onChange={(event) => update("title", event.target.value)}
-          placeholder={tr("例如：潮信")}
+          placeholder={tr("例如：海边的信")}
           error={fieldErrors.title}
         />
         <div className="grid gap-3.5 sm:grid-cols-2">

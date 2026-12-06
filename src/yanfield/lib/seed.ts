@@ -179,7 +179,7 @@ export async function ensureHarnessProvider(): Promise<ProviderConfig | undefine
   return provider;
 }
 
-/** 写入示例作品《潮信》：卷/章/大纲/角色/设定/伏笔/档案/对话 */
+/** 写入示例作品：一本《故事》节选（两章片段），不带角色/设定等演示数据 */
 export function seedDemo(): Novel {
   const novel = repo.createNovel(DEMO_NOVEL);
   const volumes: Volume[] = DEMO_VOLUMES.map((v) => {
@@ -235,25 +235,14 @@ export function seedDemo(): Novel {
     repo.upsertArchive({ ...def, novelId: novel.id, chapterId: chapter.id });
   });
 
-  const session = repo.createChatSession(novel.id, { agentId: "supervisor", chapterId: chapters[0]?.id ?? null, title: "开篇怎么抓人" });
-  repo.addMessage(session.id, {
-    role: "user",
-    content: "我写了一章，但感觉开头有点慢，总觉得抓不住人。你帮我看看问题在哪？",
-  });
-  repo.addMessage(session.id, {
-    role: "assistant",
-    content:
-      "我看了《第一章 空信》。问题不是慢，是**前两段还在点信，第三封才让记账人自己被卷进去**。\n\n三点建议：\n\n1. **先看见自己的名字。** 现在第三封信出现得够早，但周晚马上翻过去去登记别的。让他的手指在自己的名字上停一下，读者才知道这封信不一样。\n2. **规矩用动作写。** 「别拆」已经很好，可以再补一个他平时会做、今天没做的动作，比如把信角对齐。\n3. **纸船不要解释。** 章末停在「自取」两个字就够了，不要补谁放的。\n\n要不要我按这个思路给你两版开头？一版更冷，一版让小满更早入画。",
-    model: "离线演示模式 · 主编",
-  });
-
   return novel;
 }
 
 /** 供 `pnpm db:seed` 使用 */
 export function resetDemo(): { ok: true; novelId: string } {
   for (const nv of repo.listNovels()) {
-    if (nv.author === "起笔示例" || nv.title === "长夜行" || nv.title === "潮信") repo.deleteNovel(nv.id);
+    const isDemo = nv.author === "起笔示例" || nv.title === "长夜行" || nv.title === "潮信" || (nv.tags ?? []).includes("节选");
+    if (isDemo) repo.deleteNovel(nv.id);
   }
   const novel = seedDemo();
   return { ok: true, novelId: novel.id };

@@ -325,370 +325,94 @@ export const BUILTIN_PRESETS: BuiltinPresetDef[] = [
 ];
 
 /* ============================== 示例作品 ============================== */
-/* 原创演示稿《潮信》，不借用任何已出版书名、人物或情节。 */
+/*
+ * 书架默认只放一份《故事》节选，用于演示阅读、排版与导出。
+ * 只保留两章片段（各约 500 字），不是完整章节；版权归作者与出版方，
+ * 完整内容请支持正版。这里不放任何其他演示书，避免让人误以为插件附带全书。
+ */
+
+const STORY_EXCERPT_NOTE = "（节选至此，仅作阅读与排版功能演示；完整内容请购买正版。）";
+
+const EXCERPT_CHAPTER_1 =
+  "<p>人类对故事的胃口是不可餍足的。设想在地球上的普通一日，有多少故事在以各种形式传送着：翻阅的散文书页、表演的戏剧、放映的电影、源源不断的电视喜剧和正剧、二十四小时的报刊和广播新闻、孩子们的睡前故事、酒吧吹牛、网上闲聊。</p>" +
+  "<p>故事不仅是人类最多产的艺术形式，而且和人类的一切活动——工作、玩乐、吃饭、锻炼——争夺着人们每一刻醒着的时间。我们讲述和倾听故事的时间可以和睡觉的时间相提并论——即使在睡着以后我们还会做梦。</p>" +
+  "<p>为什么？我们人生如此之多的时间为什么会在故事中度过？因为，正如评论家肯尼斯·伯克所言，故事是人生必需的设备。</p>" +
+  "<p>日复一日，我们寻求亚里士多德在《伦理学》中提出的那一古老问题的答案：一个人应该如何度过他的一生？当我们力图使我们的手段合乎我们的梦想时，当我们力图将我们的思想融入我们的激情时，那一问题的答案始终躲藏在飞速流逝、难以捉摸的时间后面。</p>" +
+  "<p>" + STORY_EXCERPT_NOTE + "</p>";
+
+const EXCERPT_CHAPTER_2 =
+  "<p>当一个人物走入你的想象时，他便带来了丰富的故事可能性。如果你愿意，可以在人物诞生之前便开始讲述，然后日复一日、年复一年地追随着他，直到他完成宿愿，寿终正寝。</p>" +
+  "<p>一个人物的生命周期包含数十万个充满活力、复杂而多层面的时刻。从瞬间到永恒，从方寸到寰宇，每一个人物的生命故事都提供了百科全书般的可能性。大师的标志就是仅仅从中挑选出几个瞬间，却能向我们展示其整个人生。</p>" +
+  "<p>你也许会从最深层入手，将故事设置在主人公的内心生活中；你或许会将故事提高到主人公和家人、朋友、恋人之间个人冲突的层面；或将其扩展到社会机构；或者更加宏阔地，将人物对立于环境——危险的城市街道、致命的疾病、所剩无几的时间；或所有这些层面的任意组合。</p>" +
+  "<p>" + STORY_EXCERPT_NOTE + "</p>";
+
+const COPYRIGHT_NOTICE =
+  "《故事：材质、结构、风格和银幕剧作的原理》，作者罗伯特·麦基（Robert McKee），译者周铁东，天津人民出版社 2014 年 9 月第 1 版。著作权归作者及出版方所有；本示例仅保留两章片段用于演示软件的阅读、排版与导出功能，不得复制、传播或用于商业用途。";
 
 export const DEMO_NOVEL: Omit<Novel, "id" | "createdAt" | "updatedAt" | "lastOpenedAt"> = {
-  title: "潮信",
-  subtitle: "退潮之前，把信送出去",
-  author: "起笔示例",
-  genre: "志怪",
-  tags: ["渡口", "书信", "市井", "慢热"],
-  synopsis:
-    "江尾渡口的记账人周晚，负责登记每一封没有寄件人的潮信。退潮那夜，信自己写完了回信，收件人却是三年前已经离渡的人。",
-  coverKey: "mist",
-  status: "serializing",
-  wordGoal: 600000,
-  targetChapters: 180,
-  styleGuide: "第三人称限知，句子短，对话留半句；少用感叹号；景物只写跟信、潮、船有关的细节；每章结尾落在一封没拆开的信上。",
-  pov: "第三人称限知",
-  forbiddenWords: ["仿佛", "似乎", "不禁", "顿时"],
+  title: "故事：材质、结构、风格和银幕剧作的原理",
+  subtitle: "编剧理论与故事设计（节选示例）",
+  author: "罗伯特·麦基",
+  genre: "工具书",
+  templateId: "essay",
+  tags: ["示例", "节选", "编剧"],
+  synopsis: COPYRIGHT_NOTICE,
+  coverKey: "ink",
+  status: "done",
+  wordGoal: 1200,
+  targetChapters: 2,
+  styleGuide: "译作原文，译文风格保持原样；示例只用于功能演示，不添加改写。",
+  pov: "第三人称论述",
+  forbiddenWords: [],
 };
 
 export const DEMO_VOLUMES: { title: string; summary: string }[] = [
-  { title: "第一卷 · 退潮", summary: "周晚在渡口接到第一封自己署名的潮信，开始查三年前失踪的渡船。" },
-  { title: "第二卷 · 对岸", summary: "为了把一封不该存在的信送回去，周晚跟小满趁夜潮过江。" },
+  { title: "节选范例", summary: "只保留原书前两章的片段，用来演示长篇阅读与导出排版。" },
 ];
 
 export const DEMO_NOVEL_OUTLINE: Omit<NovelOutline, "id" | "novelId" | "updatedAt"> = {
-  premise: "渡口记账人发现潮水会把未寄出的信送回来，而其中一封的收件人是他自己。",
-  theme: "没说出口的话，会不会自己找路。",
-  tone: "潮湿、克制、带一点日常怪谈",
-  mainPlot:
-    "周晚继承陈伯的账本，负责登记潮信 → 小满送来一封没有寄件人的信，收件人写着周晚 → 税关主事顾衡要没收全部潮信 → 周晚发现三年前那班夜船的乘客名单被涂掉一行 → 对岸旧码头只剩一艘纸船 → 他把信放进纸船，自己留在渡口继续记账。",
-  subplots: ["小满折的纸船总能在退潮时靠岸", "顾衡在找一封能证明税关漏税的旧信", "陈伯的账本最后一页是空白的"],
-  characterArcs: [
-    { character: "周晚", arc: "从只记账、不拆信，到愿意为别人读完一封回不来的信" },
-    { character: "小满", arc: "从帮人送信的小孩，到决定自己写第一封信" },
-    { character: "顾衡", arc: "从按规章办事，到承认有些信不该被归档" },
-  ],
-  worldRules: ["退潮时无人寄出的信会自己出现在渡口石阶上，称为潮信", "潮信必须在下一次涨潮前送达，否则收件人的名字会从账本上淡掉", "渡口的人不能拆别人的信，记账人只登记封皮"],
-  ending: "周晚把那封写给自己的信放进小满的纸船。纸船靠上对岸时是空的。他在账本上记下：此信已送出，收件人未取。",
-  hooks: ["潮信是谁写的", "三年前夜船少的那个人", "账本空白页为什么会自己出现字"],
+  premise: "故事是人类组织经验的基本方式；本书讨论故事的设计原理。",
+  theme: "好故事来自对生活材料的取舍与结构。",
+  tone: "论述、例证、克制",
+  mainPlot: "从故事的问题出发，讨论结构、人物与意义。",
+  subplots: [],
+  characterArcs: [],
+  worldRules: [],
+  ending: "（示例不含完整章节。）",
+  hooks: [],
 };
 
 export const DEMO_VOLUME_OUTLINES: Omit<VolumeOutline, "id" | "volumeId" | "novelId" | "updatedAt">[] = [
   {
-    summary: "周晚在渡口立足，接到第一封署名自己的潮信，并发现税关在收信。",
-    arcGoal: "立住渡口规矩和主角的职业习惯，完成第一次「要不要拆信」的选择。",
-    keyEvents: ["退潮，石阶上出现三封潮信", "小满来取信", "顾衡封渡", "周晚发现账本少了一行", "他没有拆那封写给自己的信"],
-    foreshadowPlan: ["埋：纸船总能自己靠岸", "埋：账本最后一页是空白", "埋：陈伯说漏嘴「那班船没有靠岸」"],
-  },
-  {
-    summary: "为了在涨潮前把信送出去，周晚和小满夜渡。",
-    arcGoal: "把送信从职业变成选择，主角付出一次不能回头的代价。",
-    keyEvents: ["夜渡", "顾衡在对岸等", "纸船是空的", "周晚决定继续记账"],
-    foreshadowPlan: ["收：潮信的来处", "收：小满为什么会折纸船", "留：对岸还有没有第二座渡口"],
+    summary: "原作者前两章的片段，用于演示。",
+    arcGoal: "让第一次打开插件的人看到一本真实排版的书。",
+    keyEvents: [],
+    foreshadowPlan: [],
   },
 ];
 
-export const DEMO_CHARACTERS: Omit<Character, "id" | "novelId" | "createdAt" | "updatedAt">[] = [
-  {
-    name: "周晚",
-    aliases: ["晚记"],
-    role: "protagonist",
-    gender: "男",
-    age: "二十一",
-    identity: "江尾渡口记账人，陈伯的学徒",
-    appearance: "瘦高，袖口总有墨点，腰间挂一本油布包着的账本，说话时习惯先看封皮再看人。",
-    personality: "谨慎、较真，不喜欢别人催；对规矩很死，对没写下来的事却心软。",
-    goals: "把每一封潮信在涨潮前送出去；弄清三年前那班夜船为什么没有回程。",
-    secrets: "他自己的名字曾经出现在一封潮信的收件人栏里，他假装没看见。",
-    arc: "从只登记封皮，到愿意读一封也许没有回音的信。",
-    speechStyle: "短句，先报数字和时辰；急的时候反而更慢。",
-    relations: [
-      { targetId: "小满", relation: "搭档", note: "她送信，他记账，彼此不问信里写了什么" },
-      { targetId: "陈伯", relation: "师父", note: "把账本交给他之后就很少下渡口" },
-    ],
-    currentState: "账本夹着一封未登记的信；欠税关两文抄录费。",
-    aiVisible: true,
-    revealAtChapter: null,
-    tags: ["主角", "记账", "渡口"],
-    pinned: true,
-  },
-  {
-    name: "小满",
-    aliases: [],
-    role: "supporting",
-    gender: "女",
-    age: "十七",
-    identity: "在渡口折纸船、替人跑腿送信的人",
-    appearance: "头发用蓝布条扎着，手指上常有浆糊，口袋里总有没写完的空白信纸。",
-    personality: "嘴快，记性好，遇到不该问的问题会改口去数船。",
-    goals: "把一封没有地址的信送到对岸。",
-    secrets: "她折的纸船用的是别人没寄出的信纸。",
-    arc: "从替人跑腿，到自己写下第一封署名的信。",
-    speechStyle: "语速快，爱把话说一半；紧张时会把纸船折了又拆。",
-    relations: [{ targetId: "周晚", relation: "搭档", note: "知道他有一封没登记的信" }],
-    currentState: "被顾衡的人问过纸船的来路。",
-    aiVisible: true,
-    revealAtChapter: null,
-    tags: ["送信", "纸船"],
-    pinned: true,
-  },
-  {
-    name: "顾衡",
-    aliases: ["顾主事"],
-    role: "antagonist",
-    gender: "男",
-    age: "四十出头",
-    identity: "江尾税关主事",
-    appearance: "青布官袍洗得很干净，指甲缝里没有墨，说话时把信按在桌上对齐。",
-    personality: "讲究程序，不骂人，但每句话都像在归档。",
-    goals: "把所有潮信收进税关，按寄件人补税。",
-    secrets: "三年前那班夜船的舱单在他手里，少了一行名字。",
-    arc: "从执行规章，到承认有的信不能进档案柜。",
-    speechStyle: "慢，爱说「按册」；从不提高声音。",
-    relations: [{ targetId: "陈伯", relation: "旧识", note: "陈伯曾把一封信交给他保管" }],
-    currentState: "已注意到周晚的账本比税关的册子多一页。",
-    aiVisible: true,
-    revealAtChapter: null,
-    tags: ["税关", "对手"],
-    pinned: true,
-  },
-  {
-    name: "陈伯",
-    aliases: ["老陈"],
-    role: "mentor",
-    gender: "男",
-    age: "六十出头",
-    identity: "前任渡口记账人，现在修船",
-    appearance: "背有点驼，左手食指缺一节，修船时嘴里含着竹哨。",
-    personality: "话少，爱把事情说成天气；对徒弟严格，对陌生人客气。",
-    goals: "让渡口继续有人记账，自己不再碰潮信。",
-    secrets: "空白页上的字是他后来补的，不是潮水写的。",
-    arc: "从沉默，到把那一页的真相告诉周晚。",
-    speechStyle: "短，常说「潮来了就走」。",
-    relations: [{ targetId: "周晚", relation: "师徒", note: "把账本和规矩一起交出去" }],
-    currentState: "知道周晚开始查夜船，假装只关心船底漏不漏。",
-    aiVisible: true,
-    revealAtChapter: null,
-    tags: ["师父", "渡口"],
-    pinned: false,
-  },
-];
-
-export const DEMO_WORLD: Omit<WorldSetting, "id" | "novelId" | "createdAt" | "updatedAt">[] = [
-  {
-    parentId: null,
-    title: "潮信",
-    category: "rule",
-    importance: "high",
-    summary: "退潮时，没有寄出的信会出现在渡口石阶上，必须在下次涨潮前送达。",
-    content: "潮信没有邮戳。封皮上的字有时是寄件人写的，有时是后来才显出来的。送达之前不能拆。过了涨潮还没送到，收件人的名字会从账本上变淡。",
-    tags: ["核心设定"],
-    aiVisible: true,
-    revealAtChapter: null,
-    orderIndex: 0,
-    pinned: true,
-  },
-  {
-    parentId: null,
-    title: "渡口账本",
-    category: "item",
-    importance: "high",
-    summary: "记账人只登记封皮：时辰、收件人、是否送达。信的内容不入账。",
-    content: "账本用油布包着，每页二十四行。最后一页按规矩留白，用来记「送出但无人认领」的信。陈伯交接时，这一页是空的。",
-    tags: ["道具", "规矩"],
-    aiVisible: true,
-    revealAtChapter: null,
-    orderIndex: 1,
-    pinned: true,
-  },
-  {
-    parentId: null,
-    title: "税关",
-    category: "faction",
-    importance: "medium",
-    summary: "负责船税与信税。顾衡上任后，要求潮信也要登记在税册上。",
-    content: "税关不送信，只归档。他们要的是寄件人的名字和件数。周晚的账本若比税册多出一封，就算漏税。",
-    tags: ["机构"],
-    aiVisible: true,
-    revealAtChapter: null,
-    orderIndex: 3,
-    pinned: false,
-  },
-];
-
-export const DEMO_LOCATIONS: Omit<Location, "id" | "novelId" | "createdAt" | "updatedAt">[] = [
-  {
-    parentId: null,
-    name: "江尾渡口",
-    aliases: [],
-    kind: "town",
-    importance: "medium",
-    summary: "江水在这里分成两岔，一边去市集，一边去对岸废弃的旧码头。",
-    sensory: "白天有货船声，夜里只剩一盏桅灯。石阶潮，风是咸的。",
-    layout: "渡口连着市集和旧码头。税关在上游半里。旧码头三年前停用，船桩已经朽了。",
-    occupants: "",
-    rules: "船税和信税在上游税关交。",
-    storyRole: "信在这里交接。",
-    currentState: "",
-    tags: ["渡口"],
-    aiVisible: true,
-    revealAtChapter: null,
-    pinned: false,
-  },
-];
-
-export const DEMO_FORESHADOWS: Omit<Foreshadow, "id" | "novelId" | "createdAt" | "updatedAt">[] = [
-  { title: "账本空白页", description: "陈伯交接时最后一页是空白的，周晚后来发现那一页有浅浅的水痕。", plantedChapterId: null, payoffChapterId: null, status: "planted", notes: "计划第二卷说明是谁写的" },
-  { title: "自己靠岸的纸船", description: "小满没有放进水里的纸船，退潮后会出现在石阶最下面一级。", plantedChapterId: null, payoffChapterId: null, status: "advanced", notes: "第十章左右交代纸的来历" },
-  { title: "夜船少一人", description: "陈伯说那班船「人数对得上」，账本草稿里却涂掉了一行。", plantedChapterId: null, payoffChapterId: null, status: "planted", notes: "第一卷末让顾衡的舱单对上" },
-];
-
-export function demoChapterContent(index: number): string {
-  const ch1 = `<p>退潮比账本上记的早了两刻。</p>
-<p>周晚把油布账本摊在石阶上，数了数刚冒出来的信。三封。封皮都潮，字还清楚。第一封给米行的孙掌柜，第二封没有寄件人，第三封的收件人栏写着：周晚。</p>
-<p>他盯着自己的名字看了一会儿，把那封信翻过去，先登记前两封。</p>
-<p>「晚记。」小满从跳板上下来，手里捏着一只没折完的纸船，「今天有我的吗？」</p>
-<p>「没有。」</p>
-<p>「那我跑孙掌柜那封。」她伸手。周晚把信递过去，指节在封皮上停了一下，「涨潮前送到。别拆。」</p>
-<p>「我什么时候拆过。」小满把信塞进布袋，又看了看他按着的那一封，「这封呢？」</p>
-<p>「还没登记。」</p>
-<p>江风从对岸过来，把纸船的一只角吹平了。小满没把船放进水里。她走后，周晚再低头，石阶最下一级多了一只纸船，船舱里空着，沿口却有一行很小的字：此信无地址，请记账人自取。</p>`;
-  const ch2 = `<p>税关的人在涨潮前到了渡口。</p>
-<p>顾衡自己没下马，让书办把税册摊开，一页页对周晚的账。对到最后，书办抬起头：「你们多一封。」</p>
-<p>周晚说：「那封还没登记。」</p>
-<p>「没登记就是没交税。」顾衡终于下了马。他不看信，只看账本空白的最后一页，用指节敲了敲，「陈伯交接的时候，这一页是空的。」</p>
-<p>「现在也是空的。」</p>
-<p>顾衡笑了一下，很浅。「空页也会进水。三年前那班夜船，舱单在我这里。人数是对的。」他顿了顿，「你师父说不对。」</p>
-<p>周晚没有接话。顾衡把税册合上：「明日午时之前，把多出来的那封送到税关。按册，无主信件归关里。」</p>
-<p>人走后，石阶上的纸船还在。周晚把它捡起来，沿口那行字淡了，只剩「自取」两个字。他翻开账本最后一页——空白处多了一道水痕，形状像一个被涂掉的名字。</p>`;
-  const ch3 = `<p>子时之前，小满回来了。</p>
-<p>孙掌柜的信送到了。她在跳板上坐下，问周晚那封没登记的信还在不在。</p>
-<p>周晚说在。他又说，税关要这封信。</p>
-<p>小满把一只新折的纸船放在两人中间。「对岸旧码头还有桩。涨潮前赶得到。」她看着他，「你要是不敢拆，我也不拆。我们只送。」</p>
-<p>周晚把信放进纸船。船很小，信角露在外面。江面起了风，纸船自己往水里滑了一寸。</p>`;
-  if (index === 0) return ch1;
-  if (index === 1) return ch2;
-  return ch3;
-}
+export const DEMO_CHARACTERS: Omit<Character, "id" | "novelId" | "createdAt" | "updatedAt">[] = [];
+export const DEMO_WORLD: Omit<WorldSetting, "id" | "novelId" | "createdAt" | "updatedAt">[] = [];
+export const DEMO_LOCATIONS: Omit<Location, "id" | "novelId" | "createdAt" | "updatedAt">[] = [];
+export const DEMO_FORESHADOWS: Omit<Foreshadow, "id" | "novelId" | "createdAt" | "updatedAt">[] = [];
 
 export const DEMO_CHAPTERS: { title: string; content: string; summary: string; status: "draft" | "revising" | "done"; volumeIndex: number }[] = [
-  {
-    title: "第一章 空信",
-    content: demoChapterContent(0),
-    summary: "退潮提早，石阶上出现三封潮信，其中一封的收件人是周晚；他没有登记，小满离开后石阶上多了一只写着「自取」的纸船。",
-    status: "done",
-    volumeIndex: 0,
-  },
-  {
-    title: "第二章 税册",
-    content: demoChapterContent(1),
-    summary: "顾衡来对账，指出账本比税册多一封信，限周晚明日交到税关；账本空白页出现一道像名字的水痕。",
-    status: "done",
-    volumeIndex: 0,
-  },
-  {
-    title: "第三章 纸船",
-    content: demoChapterContent(2),
-    summary: "小满送完信回来，提议趁涨潮前把那封信送到对岸旧码头，两人约定不拆，只送。",
-    status: "revising",
-    volumeIndex: 0,
-  },
-  {
-    title: "第四章 旧码头",
-    content: "",
-    summary: "",
-    status: "draft",
-    volumeIndex: 1,
-  },
-  {
-    title: "第五章 回程",
-    content: "",
-    summary: "",
-    status: "draft",
-    volumeIndex: 1,
-  },
+  { title: "第1章 故事问题", content: EXCERPT_CHAPTER_1, summary: "故事的问题：人类为什么需要故事（节选）。", status: "done", volumeIndex: 0 },
+  { title: "第2章 结构图谱", content: EXCERPT_CHAPTER_2, summary: "人物与故事设计（节选）。", status: "done", volumeIndex: 0 },
 ];
 
-export const DEMO_BLUEPRINTS: Omit<ChapterBlueprint, "id" | "chapterId" | "novelId" | "updatedAt">[] = [
-  {
-    goal: "立住潮信规矩和记账人的职业习惯，抛出「收件人是自己」的悬念。",
-    pov: "周晚",
-    conflict: "周晚按规矩不拆信，但这封信写着他的名字；小满在旁边等他决定。",
-    emotionalArc: "例行公事 → 看见自己的名字 → 把信按住不登记",
-    scenes: [
-      { id: "s1", title: "退潮点信", summary: "周晚数出三封潮信，第三封收件人是自己。", purpose: "交代规矩与异常", characters: ["周晚"], location: "渡口石阶", emotion: "克制" },
-      { id: "s2", title: "小满取信", summary: "小满来取孙掌柜的信，问到那封没登记的。", purpose: "引出搭档和主角的回避", characters: ["周晚", "小满"], location: "跳板", emotion: "日常里的停顿" },
-      { id: "s3", title: "自取的纸船", summary: "小满走后，石阶上多了一只纸船。", purpose: "章末钩子", characters: ["周晚"], location: "石阶", emotion: "不安" },
-    ],
-    plotPoints: ["退潮提早", "第三封信写着周晚", "纸船沿口出现字"],
-    hooks: ["谁把信写成他的名字", "纸船是不是小满留下的"],
-    suspense: "high",
-    twist: "medium",
-    targetWords: 2800,
-    notes: "不要解释潮信的来历，用登记动作把规矩演出来。",
-  },
-  {
-    goal: "让税关第一次施压，暗示三年前的夜船名单有问题。",
-    pov: "周晚",
-    conflict: "顾衡要按册收走无主信，周晚还没决定这封信算不算无主。",
-    emotionalArc: "被对账逼到墙角 → 听见师父的不同说法 → 独自发现水痕",
-    scenes: [
-      { id: "s1", title: "对册", summary: "书办指出账本多一封。", purpose: "把规矩变成压力", characters: ["周晚", "顾衡"], location: "渡口", emotion: "紧" },
-      { id: "s2", title: "空白页", summary: "顾衡离开后，空白页出现水痕。", purpose: "留下可核对的物证", characters: ["周晚"], location: "石阶", emotion: "发冷" },
-    ],
-    plotPoints: ["税关限时收信", "夜船人数有两种说法", "空白页水痕"],
-    hooks: ["陈伯为什么说人数不对", "水痕会不会变成字"],
-    suspense: "high",
-    twist: "medium",
-    targetWords: 2600,
-    notes: "顾衡不要写成恶人，他只是在执行一本对得上的册子。",
-  },
-];
+export const DEMO_BLUEPRINTS: Omit<ChapterBlueprint, "id" | "chapterId" | "novelId" | "updatedAt">[] = [];
 
 export function demoArchiveContent(): Omit<StoryArchive, "id" | "novelId" | "chapterId" | "createdAt" | "updatedAt">[] {
-  return [
-    {
-      chapterTitle: "第一章 空信",
-      orderIndex: 1,
-      chapterSummary: "退潮比账本早两刻。周晚登记了给孙掌柜的信和一封无寄件人的信，第三封收件人是他自己，他没有登记。小满取走孙掌柜的信后，石阶上多了一只纸船，沿口写着让记账人自取。",
-      characterStates: [
-        { name: "周晚", state: "在渡口石阶上记账，手按着未登记的信", changes: "发现潮信的收件人是自己" },
-        { name: "小满", state: "带着孙掌柜的信离开", changes: "问过那封没登记的信，没有得到答案" },
-      ],
-      settingStates: [{ title: "潮信", state: "本日退潮出现三封，其中一封未登记" }],
-      ledger: [{ name: "潮信", delta: "+3", balance: "已登记 2，未登记 1", note: "第三封收件人为周晚" }],
-      timeline: [{ storyTime: "本年 · 退潮日", event: "石阶出现写给周晚的潮信" }],
-      foreshadows: [{ title: "自取的纸船", status: "planted", note: "「此信无地址，请记账人自取」" }],
-      conflicts: [],
-      status: "fresh",
-      sourceWordCount: 420,
-      generatedBy: "ai",
-      model: "离线演示模式",
-    },
-    {
-      chapterTitle: "第二章 税册",
-      orderIndex: 2,
-      chapterSummary: "顾衡带人用税册核对渡口账本，认定多出一封未登记的信，限次日午时交到税关。他提到三年前夜船人数与陈伯的说法不一致。人走后，账本空白页出现像名字的水痕。",
-      characterStates: [
-        { name: "周晚", state: "仍持有未登记的信，欠税关一个交代", changes: "得知陈伯认为夜船人数不对" },
-        { name: "顾衡", state: "持有夜船舱单，认为人数相符", changes: "第一次向周晚限期收信" },
-      ],
-      settingStates: [{ title: "渡口账本", state: "空白页出现水痕" }],
-      ledger: [],
-      timeline: [{ storyTime: "同年 · 涨潮前", event: "税关要求上交无主潮信" }],
-      foreshadows: [{ title: "空白页水痕", status: "advanced", note: "水痕形状像被涂掉的名字" }],
-      conflicts: [
-        { topic: "夜船人数", detail: "顾衡称舱单人数相符；他转述陈伯认为人数不对。账本上尚未看到陈伯的原话。", status: "pending" },
-      ],
-      status: "stale",
-      sourceWordCount: 390,
-      generatedBy: "ai",
-      model: "离线演示模式",
-    },
-  ];
+  return [];
+}
+
+export function demoChapterContent(index: number): string {
+  return DEMO_CHAPTERS[index]?.content ?? "";
 }
 
 export const DEMO_VOLUME_OUTLINE_SUMMARY = DEMO_VOLUME_OUTLINES;
 
-/* ============================== 模型服务商预设 ============================== */
-
-/**
- * 起笔只做 DeepSeek：设置页只保留一个 DeepSeek 官方预设，
- * 也支持手动改 baseUrl 接任意 OpenAI 兼容的 DeepSeek 中转服务。
- */
 export interface ProviderPreset {
   key: string;
   name: string;

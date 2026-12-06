@@ -144,7 +144,7 @@ export function DataSection({ saveSettings }: { saveSettings: () => Promise<void
       const novel = await apiPost<Novel>("/api/demo", {});
       notifyDataChanged("novels");
       void novelsApi.refresh();
-      toast({ title: tr("示例作品已生成"), description: tr("《潮信》可以直接打开试写。"), tone: "success" });
+      toast({ title: tr("示例已生成"), description: tr("《故事》节选可以直接打开。"), tone: "success" });
       setDemoOpen(false);
       router.push(`/novel/${novel.id}`);
     } catch (cause) {
@@ -439,7 +439,7 @@ export function DataSection({ saveSettings }: { saveSettings: () => Promise<void
           {tr("危险区")}
         </h3>
         <p className="mt-1.5 text-[11.5px] leading-5 text-ink-3">
-          {tr("重新生成示例作品《潮信》：会新增一部演示用的作品与章节，不会删除你已有的内容。")}
+          {tr("重新生成示例《故事》节选：会新增一本演示用的书（两章片段），不会删除你已有的内容。")}
         </p>
         <div className="mt-2.5 flex flex-wrap gap-2">
           <Button variant="danger" size="sm" icon={<RefreshCw className="size-3.5" />} onClick={() => setDemoOpen(true)}>
@@ -451,7 +451,7 @@ export function DataSection({ saveSettings }: { saveSettings: () => Promise<void
       <ConfirmDialog
         open={demoOpen}
         title={tr("重新生成示例作品")}
-        description={tr("会创建一部新的示例作品《潮信》，不影响现有作品。")}
+        description={tr("会创建一本新的示例《故事》节选，不影响现有作品。")}
         confirmText={tr("生成示例")}
         loading={demoLoading}
         onConfirm={() => void createDemo()}

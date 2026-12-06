@@ -1,0 +1,232 @@
+import * as repo from "@/lib/repo"
+import { stripHtml } from "@/lib/ui/cn"
+import { ApiError } from "@/lib/api-utils"
+import { flattenChapters, isAiVisibleAtChapter } from "@/lib/ai/context"
+import { directoryNumberQuery, localChapterReference } from "./chapter-insertion"
+import { candidateContext } from "./context"
+import { chapterReadPage, TOOL_RECEIPT_LIMIT } from "./read-page"
+import { patchSchemas } from "./schema"
+import { visibleEntity } from "./store"
+import { ENTITY_LABEL, isChapterOperation, type AgentRequest, type AgentRun, type EntityKind, type Fields } from "./types"
+import type { ContextConfig, Novel } from "@/lib/types"
+import type { z } from "zod"
+import type { readSchema, searchSchema } from "./tools"
+
+export function openWorkspace(novel: Novel, request: AgentRequest, config: ContextConfig, run: AgentRun, prior?: AgentRun) {
+  const chapters = flattenChapters(novel.id, false)
+  const volumes = repo.listVolumes(novel.id)
+  const volumeNumbers = new Map(volumes.map((volume, index) => [volume.id, index + 1]))
+  const volumeChapterCounts = new Map<string, number>()
+  const directory = chapters.map(({ chapter, index }) => {
+    const { id, title, volumeId } = chapter
+    const chapterInVolume = volumeId ? (volumeChapterCounts.get(volumeId) ?? 0) + 1 : null
+    if (volumeId && chapterInVolume !== null) volumeChapterCounts.set(volumeId, chapterInVolume)
+    return { id, title, volumeId, chapterNumber: index, chapterInVolume, volumeNumber: volumeId ? volumeNumbers.get(volumeId) ?? null : null }
+  })
+  const chapterPositions = new Map(directory.map(entry => [entry.id, entry]))
+  const explicit = localChapterReference(request.message)
+  const numberedChapterTarget = explicit &&
+    !/第[^，。；\n]{0,18}章|本章|当前章|\b(?:chapter\s+\d+|this chapter)\b/i.test(request.message.normalize("NFKC").replace(explicit.text, ""))
+    ? directory.find(item => item.volumeNumber === explicit.volume && item.chapterInVolume === explicit.chapter)
+      ?? { missing: true as const, volumeNumber: explicit.volume, chapterInVolume: explicit.chapter }
+    : undefined
+  const chapterIndex = chapters.find(entry => entry.chapter.id === run.chapterId)?.index ?? null
+  const observed = new Map<string, Fields | null>()
+  const materials = new Map<string, unknown>()
+  const chapterPages = new Map<string, number>()
+  const readBodies = new Map<string, { content: string; ranges: [number, number][] }>()
+  const visibleKinds: Partial<Record<EntityKind, boolean>> = {
+    character: config.includeCharacters, world: config.includeWorld, location: config.includeWorld,
+    foreshadow: config.includeForeshadows, outline: config.includeNovelOutline,
+    "volume-outline": config.includeVolumeOutline, blueprint: config.includeChapterBlueprint,
+  }
+  const mentioned = (kind: string, id: string) => request.mentions?.some(mention => mention.type === kind && mention.id === id) ?? false
+  function permitted(kind: EntityKind, id?: string) {
+    if (config.outlineOnly && kind !== "chapter" && kind !== "outline" && kind !== "volume-outline" && kind !== "blueprint") {
+      throw new Error("仅章纲模式下无法读取或修改此类资料");
+    }
+    if (visibleKinds[kind] === false && !(id && mentioned(kind, id))) {
+      throw new Error("该类资料已在上下文设置中关闭，请开启或明确引用后再读")
+    }
+  }
+  function candidate(kind: EntityKind, id: string) {
+    return run.changes.find(change => change.id === id && change.kind === kind && change.state === "pending" && !isChapterOperation(change))
+      ?? prior?.changes.find(change => change.id === id && change.kind === kind && (change.state === "pending" ||
+        (request.retryRunId && change.supersededBy === request.retryRunId)) && !isChapterOperation(change))
+  }
+  function chapterDraft(id: string): Fields | undefined {
+    const batchEntry = run.changes.find(change => change.state === "pending" &&
+      change.chapterBatch?.entries.some(entry => entry.before.id === id))
+      ?.chapterBatch?.entries.find(entry => entry.before.id === id)
+    const prose = run.changes.find(change => change.kind === "chapter" && change.targetId === id &&
+      change.state === "pending" && !isChapterOperation(change) && !change.op && typeof change.after.content === "string")
+    return batchEntry ? { ...batchEntry.after, pendingBatch: true } : prose ? { ...prose.after, pendingProse: true } : undefined
+  }
+  function reviewedChapterBody(id: string) {
+    const current = String(chapterDraft(id)?.content ?? observed.get(`chapter:${id}`)?.content ?? "")
+    const read = readBodies.get(id)
+    return read?.content === current && (chapterPages.get(id) ?? -1) >= current.length ? current : undefined
+  }
+  function read(kind: EntityKind, id: string, collectMaterial = true): Fields | null {
+    permitted(kind, id)
+    const draft = candidate(kind, id)
+    if (draft) {
+      const row = { ...candidateContext(draft), id, targetId: draft.targetId, pendingDelete: Boolean(draft.op), source: "pending" }
+      observed.set(`${kind}:${id}`, row)
+      return row
+    }
+    if (kind === "blueprint" && run.changes.some(change =>
+      change.id === id && change.kind === "chapter" && !change.targetId && change.state === "pending")) {
+      observed.set(`blueprint:${id}`, null)
+      return null
+    }
+    const explicit = mentioned(kind, id)
+    const saved = visibleEntity(kind, id, novel.id, chapterIndex, explicit)
+    observed.set(`${kind}:${id}`, saved)
+    if (!saved) return null
+    const snapshot = request.snapshot
+    const pending = kind === "chapter" ? chapterDraft(id) : undefined
+    const row = pending ? { ...saved, ...pending, source: "pending" }
+      : snapshot?.id === id && snapshot.kind === kind
+      ? { ...saved, ...Object.fromEntries(Object.entries(snapshot.fields).filter(([key]) => Object.hasOwn(patchSchemas[kind].shape, key))), source: "workspace-draft" }
+      : saved
+    if (!run.references.some(reference => reference.kind === kind && reference.id === id)) {
+      run.references.push({ kind, id, title: String(row.title || row.name || ENTITY_LABEL[kind]) })
+    }
+    if (collectMaterial) materials.set(`${kind}:${id}`, row)
+    return row
+  }
+
+  function cards(kind: "character" | "world" | "location" | "foreshadow") {
+    const rows = kind === "character" ? repo.listCharacters(novel.id) : kind === "location" ? repo.listLocations(novel.id)
+      : kind === "world" ? repo.listWorld(novel.id) : repo.listForeshadows(novel.id)
+    return rows.filter(row => (visibleKinds[kind] || mentioned(kind, row.id)) &&
+      (!("aiVisible" in row) || isAiVisibleAtChapter(row, chapterIndex, mentioned(kind, row.id))))
+  }
+
+  function search({ kind, query, match, offset, limit }: z.infer<typeof searchSchema>) {
+    if (!kind) {
+      const current = chapters.find(entry => entry.chapter.id === run.chapterId)
+      const next = current && chapters.find(entry => entry.index === current.index + 1)
+      return {
+        book: { id: novel.id, title: novel.title, ...(config.outlineOnly ? {} : { synopsis: novel.synopsis.slice(0, 500), pov: novel.pov }) },
+        volumes: volumes.slice(offset, offset + limit).map(({ id, title }) => ({ id, title, volumeNumber: volumeNumbers.get(id) })),
+        nextOffset: offset + limit < volumes.length ? offset + limit : null,
+        chapterCount: chapters.length, currentChapter: current && chapterPositions.get(current.chapter.id),
+        nextChapter: next && chapterPositions.get(next.chapter.id),
+      }
+    }
+    if (config.outlineOnly) permitted(kind);
+    const normalize = (value: string) => value.normalize("NFKC").trim().toLowerCase()
+    const term = normalize(query ?? "")
+    const numberQuery = kind === "chapter" && query ? directoryNumberQuery(query) : undefined
+    const rows = kind === "chapter" ? chapters.map(({ chapter }) => chapter) : cards(kind)
+    const archives = kind === "chapter" && config.includeArchives && chapterIndex !== null
+      ? new Map(repo.listArchives(novel.id).map(archive => [archive.chapterId, archive.status]))
+      : undefined
+    const matches = rows.flatMap(row => {
+      const title = "name" in row ? row.name : row.title
+      const aliases = "aliases" in row ? row.aliases : []
+      const summary = "identity" in row ? row.identity : "summary" in row ? row.summary : "description" in row ? row.description : undefined
+      const titleMatch = [title, ...aliases].some(value => normalize(value).includes(term))
+      const position = chapterPositions.get(row.id)
+      if (numberQuery) {
+        if (numberQuery.volume !== undefined && numberQuery.volume !== position?.volumeNumber) return []
+        if (numberQuery.chapter !== undefined &&
+          !(numberQuery.scope !== "volume" && numberQuery.chapter === position?.chapterNumber) &&
+          !(numberQuery.scope !== "book" && numberQuery.chapter === position?.chapterInVolume)) return []
+      } else if (term && !titleMatch && !(!config.outlineOnly && match === "title-or-summary" && summary && normalize(summary).includes(term))) return []
+      return [{
+        id: row.id, title, aliases: aliases.slice(0, 5),
+        ...(term ? { matchedBy: numberQuery ? "directory-number" : titleMatch ? "title-or-alias" : "summary" } : {}),
+        ...("volumeId" in row ? { volumeId: row.volumeId, orderIndex: row.orderIndex, chapterNumber: position?.chapterNumber,
+          volumeNumber: position?.volumeNumber, chapterInVolume: position?.chapterInVolume, words: row.wordCount } : {}),
+        ...(!config.outlineOnly && summary !== undefined ? { summaryPreview: summary.slice(0, 150) } : {}),
+      }]
+    })
+    const items = matches.slice(offset, offset + limit).map(row => {
+      const chapter = archives && chapters.find(entry => entry.chapter.id === row.id)
+      return chapter && chapterIndex !== null && chapter.index < chapterIndex
+        ? { ...row, archiveStatus: archives?.get(row.id) ?? "missing" }
+        : row
+    })
+    const ambiguousNumber = numberQuery?.scope === "either" && numberQuery.chapter !== undefined && matches.length > 1
+    return { items, total: matches.length, match, ...(ambiguousNumber ? { ambiguousNumber: true } : {}),
+      nextOffset: offset + limit < matches.length ? offset + limit : null }
+  }
+
+  function readPage({ kind, id, offset, limit, field }: z.infer<typeof readSchema>): Fields {
+    let row: Fields | null
+    if (kind === "archive") {
+      if (config.outlineOnly) throw new ApiError("仅章纲模式下无法读取或修改此类资料", 400);
+      const chapterId = repo.getArchive(id)?.chapterId ?? id
+      const chapter = chapters.find(entry => entry.chapter.id === chapterId)
+      const archive = chapter && repo.getArchiveByChapter(chapter.chapter.id)
+      const explicit = mentioned("archive", id) || Boolean(archive && mentioned("archive", archive.id))
+      if (!config.includeArchives && !explicit) throw new ApiError("故事档案已在上下文设置中关闭", 400)
+      if (!chapter) throw new ApiError("档案查询需要本作品的章节 ID，请从章节目录选择", 400)
+      if ((chapterIndex === null || chapter.index >= chapterIndex) && !explicit) throw new ApiError("不能读取当前章节及之后的故事档案", 400)
+      const title = chapter.chapter.title
+      if (!archive) return { kind, id, chapterId, title, missing: true }
+      row = { ...archive, title }
+      materials.set(`archive:${id}`, row)
+    } else {
+      row = read(kind, id, kind !== "chapter")
+    }
+    if (!row) return { kind, id, missing: true,
+      ...(["blueprint", "outline", "volume-outline"].includes(kind) ? { canWrite: true } : {}) }
+    if (config.outlineOnly && kind === "chapter") {
+      return { id, title: row.title, volumeId: row.volumeId, empty: !stripHtml(String(row.content ?? "")), manuscriptOmitted: true };
+    }
+    if (field && !Object.hasOwn(row, field)) throw new Error("此资料没有指定字段")
+    const source = row.source ?? "saved"
+    const full = { ...row, id, source, materialKind: kind }
+    if (!field && kind !== "chapter" && offset === 0 &&
+      (typeof row.content !== "string" || row.content.length <= limit) &&
+      JSON.stringify(full).length <= TOOL_RECEIPT_LIMIT) return full
+
+    const key = field ?? (kind === "archive" ? "chapterSummary" : "content")
+    if (!Object.hasOwn(row, key)) {
+      return { id, title: row.title ?? row.name, source, materialKind: kind, fields: Object.keys(row).filter(key => key !== "source"), nextOffset: null }
+    }
+    const content = typeof row[key] === "string" ? row[key] : JSON.stringify(row[key])
+    const { content: _content, ...metadata } = row
+    const page = chapterReadPage({ id, title: row.title ?? row.name, wordCount: row.wordCount, source, materialKind: kind, chapterId: row.chapterId,
+      ...(kind === "chapter" && !field ? metadata : { field: key, fields: Object.keys(row).filter(key => key !== "source") }), content }, offset, limit)
+    if (kind === "chapter" && (!field || field === "content")) {
+      const previous = readBodies.get(id)
+      const ranges = previous?.content === content && chapterPages.has(id) ? previous.ranges : []
+      const start = Number(page.contentOffset)
+      const ordered = [...ranges, [start, start + String(page.content).length] as [number, number]].sort((a, b) => a[0] - b[0])
+      const joined: [number, number][] = []
+      for (const [from, to] of ordered) {
+        const last = joined.at(-1)
+        if (last && from <= last[1]) last[1] = Math.max(last[1], to)
+        else joined.push([from, to])
+      }
+      const readThrough = joined[0]?.[0] === 0 ? joined[0][1] : 0
+      readBodies.set(id, { content, ranges: joined })
+      chapterPages.set(id, readThrough)
+      const key = `chapter:${id}`
+      if (!candidate("chapter", id)) {
+        materials.set(key, readThrough === content.length ? row : {
+          ...metadata, id, source,
+          excerpts: joined.map(([from, to]) => ({ from, to, content: content.slice(from, to) })),
+        })
+      }
+      if (readThrough < content.length) { page.nextOffset = readThrough; page.truncated = true }
+      else { page.nextOffset = null; page.truncated = false }
+    }
+    return page
+  }
+
+  function outlineTitle(kind: EntityKind, id: string) {
+    if (kind === "blueprint") return chapters.find(({ chapter }) => chapter.id === id)?.chapter.title ?? candidate("chapter", id)?.title ?? ""
+    if (kind === "volume-outline") return repo.getVolume(id)?.title ?? ""
+    return kind === "outline" ? novel.title : ""
+  }
+
+  return { outlineTitle, chapterIndex, chapters, numberedChapterTarget, candidate, observed, materials, chapterPages, reviewedChapterBody, permitted, mentioned, read, readPage, search, cards }
+}
+
+export type Workspace = ReturnType<typeof openWorkspace>

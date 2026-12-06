@@ -1,0 +1,112 @@
+{
+  "name": "dsh-clio",
+  "version": "1.0.2",
+  "description": "起笔 Clio — DeepSeek Harness 里的中文长文写作台：素材场、伴写、文风档案、知识库、多文体模板与排版输出。",
+  "type": "module",
+  "main": "./dist/host.js",
+  "exports": {
+    ".": "./dist/host.js",
+    "./client": "./dist/client.js",
+    "./icon": "./icon.svg",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "icon": "./icon.svg",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "clio",
+    "writing",
+    "novel",
+    "screenplay",
+    "story",
+    "outline",
+    "mindmap",
+    "chinese",
+    "ai-writing",
+    "typescript"
+  ],
+  "engines": {
+    "node": ">=22.19.0",
+    "dsh": ">=0.2.1-rc.5"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-runtime",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  },
+  "files": [
+    "dist",
+    "icon.svg",
+    "cordis.patch.yml",
+    "LICENSE",
+    "README.md",
+    "README.en.md",
+    "locale/*.json"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "node scripts/check.mjs && node scripts/check-i18n.mjs && node scripts/type-check.mjs && node scripts/blocks-check.mjs && node scripts/mindmap-check.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "test": "node scripts/build.mjs && node scripts/check.mjs && node scripts/check-i18n.mjs && node scripts/type-check.mjs && node scripts/blocks-check.mjs && node scripts/mindmap-check.mjs && node scripts/smoke.mjs",
+    "reinstall": "node scripts/reinstall.mjs",
+    "build:site": "node scripts/build-site.mjs",
+    "check:site": "node scripts/check-site.mjs",
+    "preview:site": "node scripts/preview-site.mjs",
+    "setup:repo": "node scripts/setup-repo.mjs"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.1.16",
+    "@tiptap/extension-character-count": "^3.32.2",
+    "@tiptap/extension-highlight": "^3.32.2",
+    "@tiptap/extension-placeholder": "^3.32.2",
+    "@tiptap/extension-typography": "^3.32.2",
+    "@tiptap/react": "^3.32.2",
+    "@tiptap/starter-kit": "^3.32.2",
+    "@types/node": "^24.10.1",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.2",
+    "@types/turndown": "^5.0.6",
+    "clsx": "^2.1.1",
+    "esbuild": "^0.25.12",
+    "lucide-react": "^1.65.0",
+    "marked": "^18.1.2",
+    "nanoid": "^6.0.2",
+    "tailwind-merge": "^3.7.0",
+    "tailwindcss": "^4.1.16",
+    "turndown": "^7.2.2",
+    "typescript": "^5.9.3",
+    "zod": "^4.6.7"
+  },
+  "contributors": [
+    {
+      "name": "Clio fork"
+    }
+  ],
+  "forkedFrom": {
+    "name": "dsh-yanfield",
+    "url": "https://github.com/ZzimaR/dsh-yanfield",
+    "author": "ZzimaR"
+  },
+  "author": "elk771-alt",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/elk771-alt/kuf.git"
+  },
+  "homepage": "https://github.com/elk771-alt/kuf#readme",
+  "bugs": {
+    "url": "https://github.com/elk771-alt/kuf/issues"
+  }
+}

@@ -1,9 +1,9 @@
 /**
  * 内置提示词预设与 Provider 预设。
  * 说明：预设模板中的 {{...}} 占位符由服务端上下文装配器替换。
- * 书架不再内置任何示例书：新装插件时书架为空。
+ * 书架内置一本《故事》两章节选作为示例；其余内容一概不预置。
  */
-import type { AiFeature, ModelOption, PromptPreset, ProviderKind } from "./types";
+import type { AiFeature, Chapter, ChapterBlueprint, Character, Foreshadow, Location, ModelOption, Novel, NovelOutline, PromptPreset, ProviderKind, StoryArchive, Volume, VolumeOutline, WorldSetting } from "./types";
 
 export type BuiltinPresetDef = Omit<PromptPreset, "id" | "updatedAt" | "novelId">;
 
@@ -324,6 +324,96 @@ export const BUILTIN_PRESETS: BuiltinPresetDef[] = [
     "prose",
   ),
 ];
+
+/* ============================== 示例作品 ============================== */
+/*
+ * 书架默认只放一份《故事》节选，用于演示阅读、排版与导出。
+ * 只保留两章片段（各约 500 字），不是完整章节；版权归作者与出版方，
+ * 完整内容请支持正版。这里不放任何其他演示书，避免让人误以为插件附带全书。
+ */
+
+const STORY_EXCERPT_NOTE = "（节选至此，仅作阅读与排版功能演示；完整内容请购买正版。）";
+
+const EXCERPT_CHAPTER_1 =
+  "<p>人类对故事的胃口是不可餍足的。设想在地球上的普通一日，有多少故事在以各种形式传送着：翻阅的散文书页、表演的戏剧、放映的电影、源源不断的电视喜剧和正剧、二十四小时的报刊和广播新闻、孩子们的睡前故事、酒吧吹牛、网上闲聊。</p>" +
+  "<p>故事不仅是人类最多产的艺术形式，而且和人类的一切活动——工作、玩乐、吃饭、锻炼——争夺着人们每一刻醒着的时间。我们讲述和倾听故事的时间可以和睡觉的时间相提并论——即使在睡着以后我们还会做梦。</p>" +
+  "<p>为什么？我们人生如此之多的时间为什么会在故事中度过？因为，正如评论家肯尼斯·伯克所言，故事是人生必需的设备。</p>" +
+  "<p>日复一日，我们寻求亚里士多德在《伦理学》中提出的那一古老问题的答案：一个人应该如何度过他的一生？当我们力图使我们的手段合乎我们的梦想时，当我们力图将我们的思想融入我们的激情时，那一问题的答案始终躲藏在飞速流逝、难以捉摸的时间后面。</p>" +
+  "<p>" + STORY_EXCERPT_NOTE + "</p>";
+
+const EXCERPT_CHAPTER_2 =
+  "<p>当一个人物走入你的想象时，他便带来了丰富的故事可能性。如果你愿意，可以在人物诞生之前便开始讲述，然后日复一日、年复一年地追随着他，直到他完成宿愿，寿终正寝。</p>" +
+  "<p>一个人物的生命周期包含数十万个充满活力、复杂而多层面的时刻。从瞬间到永恒，从方寸到寰宇，每一个人物的生命故事都提供了百科全书般的可能性。大师的标志就是仅仅从中挑选出几个瞬间，却能向我们展示其整个人生。</p>" +
+  "<p>你也许会从最深层入手，将故事设置在主人公的内心生活中；你或许会将故事提高到主人公和家人、朋友、恋人之间个人冲突的层面；或将其扩展到社会机构；或者更加宏阔地，将人物对立于环境——危险的城市街道、致命的疾病、所剩无几的时间；或所有这些层面的任意组合。</p>" +
+  "<p>" + STORY_EXCERPT_NOTE + "</p>";
+
+const COPYRIGHT_NOTICE =
+  "《故事：材质、结构、风格和银幕剧作的原理》，作者罗伯特·麦基（Robert McKee），译者周铁东，天津人民出版社 2014 年 9 月第 1 版。著作权归作者及出版方所有；本示例仅保留两章片段用于演示软件的阅读、排版与导出功能，不得复制、传播或用于商业用途。";
+
+export const DEMO_NOVEL: Omit<Novel, "id" | "createdAt" | "updatedAt" | "lastOpenedAt"> = {
+  title: "故事：材质、结构、风格和银幕剧作的原理",
+  subtitle: "编剧理论与故事设计（节选示例）",
+  author: "罗伯特·麦基",
+  genre: "工具书",
+  templateId: "essay",
+  tags: ["示例", "节选", "编剧"],
+  synopsis: COPYRIGHT_NOTICE,
+  coverKey: "ink",
+  status: "done",
+  wordGoal: 1200,
+  targetChapters: 2,
+  styleGuide: "译作原文，译文风格保持原样；示例只用于功能演示，不添加改写。",
+  pov: "第三人称论述",
+  forbiddenWords: [],
+};
+
+export const DEMO_VOLUMES: { title: string; summary: string }[] = [
+  { title: "节选范例", summary: "只保留原书前两章的片段，用来演示长篇阅读与导出排版。" },
+];
+
+export const DEMO_NOVEL_OUTLINE: Omit<NovelOutline, "id" | "novelId" | "updatedAt"> = {
+  premise: "故事是人类组织经验的基本方式；本书讨论故事的设计原理。",
+  theme: "好故事来自对生活材料的取舍与结构。",
+  tone: "论述、例证、克制",
+  mainPlot: "从故事的问题出发，讨论结构、人物与意义。",
+  subplots: [],
+  characterArcs: [],
+  worldRules: [],
+  ending: "（示例不含完整章节。）",
+  hooks: [],
+};
+
+export const DEMO_VOLUME_OUTLINES: Omit<VolumeOutline, "id" | "volumeId" | "novelId" | "updatedAt">[] = [
+  {
+    summary: "原作者前两章的片段，用于演示。",
+    arcGoal: "让第一次打开插件的人看到一本真实排版的书。",
+    keyEvents: [],
+    foreshadowPlan: [],
+  },
+];
+
+export const DEMO_CHARACTERS: Omit<Character, "id" | "novelId" | "createdAt" | "updatedAt">[] = [];
+export const DEMO_WORLD: Omit<WorldSetting, "id" | "novelId" | "createdAt" | "updatedAt">[] = [];
+export const DEMO_LOCATIONS: Omit<Location, "id" | "novelId" | "createdAt" | "updatedAt">[] = [];
+export const DEMO_FORESHADOWS: Omit<Foreshadow, "id" | "novelId" | "createdAt" | "updatedAt">[] = [];
+
+export const DEMO_CHAPTERS: { title: string; content: string; summary: string; status: "draft" | "revising" | "done"; volumeIndex: number }[] = [
+  { title: "第1章 故事问题", content: EXCERPT_CHAPTER_1, summary: "故事的问题：人类为什么需要故事（节选）。", status: "done", volumeIndex: 0 },
+  { title: "第2章 结构图谱", content: EXCERPT_CHAPTER_2, summary: "人物与故事设计（节选）。", status: "done", volumeIndex: 0 },
+];
+
+export const DEMO_BLUEPRINTS: Omit<ChapterBlueprint, "id" | "chapterId" | "novelId" | "updatedAt">[] = [];
+
+export function demoArchiveContent(): Omit<StoryArchive, "id" | "novelId" | "chapterId" | "createdAt" | "updatedAt">[] {
+  return [];
+}
+
+export function demoChapterContent(index: number): string {
+  return DEMO_CHAPTERS[index]?.content ?? "";
+}
+
+export const DEMO_VOLUME_OUTLINE_SUMMARY = DEMO_VOLUME_OUTLINES;
+
 
 export interface ProviderPreset {
   key: string;

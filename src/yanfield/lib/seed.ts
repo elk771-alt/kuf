@@ -3,10 +3,24 @@
  * 幂等：多次调用不会重复插入；内置提示词与代码不一致时会同步。
  */
 import { getHarnessBridge } from "./ai/harness-bridge";
-import { get } from "./db";
-import { BUILTIN_PRESETS, getProviderPreset } from "./defaults";
+import { get, run } from "./db";
+import {
+  BUILTIN_PRESETS,
+  DEMO_BLUEPRINTS,
+  DEMO_CHARACTERS,
+  DEMO_CHAPTERS,
+  DEMO_FORESHADOWS,
+  DEMO_LOCATIONS,
+  DEMO_NOVEL,
+  DEMO_NOVEL_OUTLINE,
+  DEMO_VOLUMES,
+  DEMO_VOLUME_OUTLINES,
+  DEMO_WORLD,
+  demoArchiveContent,
+  getProviderPreset,
+} from "./defaults";
 import * as repo from "./repo";
-import type { AppSettings, ProviderConfig } from "./types";
+import type { AppSettings, Novel, ProviderConfig, Volume } from "./types";
 import { DEFAULT_APP_SETTINGS } from "./types";
 
 let ready = false;
@@ -33,6 +47,7 @@ async function initialize(): Promise<void> {
   ensureEnvProviders();
   await ensureHarnessProvider();
   cleanupLegacyDemos();
+  ensureDemoSeeded();
   ready = true;
 }
 
@@ -165,14 +180,94 @@ export async function ensureHarnessProvider(): Promise<ProviderConfig | undefine
   return provider;
 }
 
-/** 旧版本内置过示例书（《潮信》《长夜行》《故事》节选）。升级时清掉，书架只保留用户自己的作品。 */
+/** 旧版本内置过砚田的示例书（《潮信》《长夜行》）。升级时清掉，只保留《故事》节选与用户自己的作品。 */
 function cleanupLegacyDemos(): void {
   for (const novel of repo.listNovels()) {
     const legacy =
       novel.author === "起笔示例" ||
       novel.title === "长夜行" ||
-      novel.title === "潮信" ||
-      ((novel.tags ?? []).includes("示例") && (novel.tags ?? []).includes("节选"));
+      novel.title === "潮信";
     if (legacy) repo.deleteNovel(novel.id);
   }
 }
+
+/** 第一次启动（或升级到本版后首次启动）播种《故事》节选；用户删掉后不会再塞回来。 */
+function ensureDemoSeeded(): void {
+  const seeded = get("SELECT 1 FROM app_settings WHERE key = 'demo_seed'");
+  if (seeded) return;
+  if (repo.listNovels().length === 0) seedDemo();
+  const now = new Date().toISOString();
+  run("INSERT OR REPLACE INTO app_settings (key, value, updated_at) VALUES ('demo_seed', ?, ?)", [now, now]);
+}
+
+/** 写入示例作品：一本《故事》节选（两章片段），不带角色/设定等演示数据 */
+export function seedDemo(): Novel {
+  const novel = repo.createNovel(DEMO_NOVEL);
+  const volumes: Volume[] = DEMO_VOLUMES.map((v) => {
+    const volume = repo.createVolume(novel.id, { title: v.title, summary: v.summary });
+    return volume;
+  });
+
+  const chapters = DEMO_CHAPTERS.map((ch, i) => {
+    const volume = volumes[ch.volumeIndex] ?? volumes[0];
+    const chapter = repo.createChapter(novel.id, {
+      title: ch.title,
+      volumeId: volume?.id ?? null,
+      content: ch.content,
+    });
+    if (ch.summary || ch.status !== "draft") {
+      repo.updateChapter(chapter.id, { summary: ch.summary, status: ch.status });
+    }
+    return chapter;
+  });
+
+  repo.saveNovelOutline(novel.id, DEMO_NOVEL_OUTLINE);
+  volumes.forEach((v, i) => {
+    const plan = DEMO_VOLUME_OUTLINES[i];
+    if (plan) repo.saveVolumeOutline(v.id, plan);
+  });
+
+  DEMO_BLUEPRINTS.forEach((bp, i) => {
+    const chapter = chapters[i];
+    if (chapter) repo.saveBlueprint(chapter.id, bp);
+  });
+
+  const characterIdByName = new Map<string, string>();
+  for (const def of DEMO_CHARACTERS) {
+    const created = repo.createCharacter(novel.id, { ...def });
+    characterIdByName.set(def.name, created.id);
+  }
+  // 把 relations 里的姓名替换成真实 ID
+  for (const def of DEMO_CHARACTERS) {
+    const id = characterIdByName.get(def.name);
+    if (!id) continue;
+    const relations = (def.relations ?? []).map((r) => ({ ...r, targetId: characterIdByName.get(r.targetId) ?? r.targetId }));
+    repo.updateCharacter(id, { relations });
+  }
+
+  for (const def of DEMO_WORLD) repo.createWorld(novel.id, { ...def });
+  for (const def of DEMO_LOCATIONS) repo.createLocation(novel.id, { ...def });
+  for (const def of DEMO_FORESHADOWS) repo.createForeshadow(novel.id, { ...def });
+
+  const archives = demoArchiveContent();
+  archives.forEach((def, i) => {
+    const chapter = chapters[i];
+    if (!chapter) return;
+    repo.upsertArchive({ ...def, novelId: novel.id, chapterId: chapter.id });
+  });
+
+  return novel;
+}
+
+/** 供 `pnpm db:seed` 使用 */
+export function resetDemo(): { ok: true; novelId: string } {
+  for (const nv of repo.listNovels()) {
+    const isDemo = nv.author === "起笔示例" || nv.title === "长夜行" || nv.title === "潮信" || (nv.tags ?? []).includes("节选");
+    if (isDemo) repo.deleteNovel(nv.id);
+  }
+  const novel = seedDemo();
+  return { ok: true, novelId: novel.id };
+}
+
+// 供脚本/调试使用
+export const __internal = { get };

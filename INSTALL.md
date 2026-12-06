@@ -2,15 +2,22 @@
 
 起笔是一个 DeepSeek Harness（DSH）插件。安装一次，之后在 Harness 侧栏点「起笔 Clio」就能用。
 
-## 方式一：下载安装包（推荐，不需要命令行）
+## 方式一：在插件页按包名安装（推荐，不需要命令行）
+
+1. 打开 DeepSeek Harness → 左下角 **Plugins**（插件）。
+2. 在添加插件处输入包名 **`dsh-clio`**，确认安装。
+3. 安装完成后**完全退出 Harness 再打开**（⌘Q / 右上角退出，不是关窗口）。
+4. 侧栏出现「起笔 Clio」，点进去，选一个文体模板，开始写。
+
+包在 npm 上：[dsh-clio](https://www.npmjs.com/package/dsh-clio)。
+
+## 方式二：下载安装包
 
 1. 下载安装包：[`releases/dsh-clio-1.0.2.tgz`](releases/dsh-clio-1.0.2.tgz)（点开页面右上角 **Download**）。
-2. 打开 DeepSeek Harness → 左下角 **Plugins**（插件）。
-3. 点 **Add plugin**（添加插件），选择刚下载的 `.tgz` 文件。
-4. 安装完成后**完全退出 Harness 再打开**（⌘Q / 右上角退出，不是关窗口）。
-5. 侧栏出现「起笔 Clio」，点进去，选一个文体模板，开始写。
+2. Harness → 左下角 **Plugins** → **Add plugin**，选择刚下载的 `.tgz` 文件。
+3. 完全退出 Harness 再打开；侧栏出现「起笔 Clio」。
 
-## 方式二：从源码目录安装
+## 方式三：从源码目录安装
 
 适合想改代码的人：
 

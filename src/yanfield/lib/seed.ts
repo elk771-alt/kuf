@@ -191,11 +191,15 @@ function cleanupLegacyDemos(): void {
   }
 }
 
-/** 第一次启动（或升级到本版后首次启动）播种《故事》节选；用户删掉后不会再塞回来。 */
+/**
+ * 第一次启动（含升级到本版后首次启动）播种《故事》节选：
+ * 书架为空、或已有别的书，都补一本示例；已经播过种就不再动，用户删掉后也不会复活。
+ */
 function ensureDemoSeeded(): void {
   const seeded = get("SELECT 1 FROM app_settings WHERE key = 'demo_seed'");
   if (seeded) return;
-  if (repo.listNovels().length === 0) seedDemo();
+  const exists = repo.listNovels().some((novel) => novel.title.startsWith("故事：材质"));
+  if (!exists) seedDemo();
   const now = new Date().toISOString();
   run("INSERT OR REPLACE INTO app_settings (key, value, updated_at) VALUES ('demo_seed', ?, ?)", [now, now]);
 }

@@ -47,12 +47,12 @@ import type { AgentRun } from "@/lib/ai/agent/types";
 import { EditorCanvas, type ChapterEditorPosition } from "./EditorCanvas";
 import { EditorHeader, type EditorTheme } from "./EditorHeader";
 import { WorkflowTabs } from "@/components/layout/WorkflowTabs";
-import { ComposeDialog } from "./ComposeDialog";
 import { FileSettingsDialog } from "@/components/settings/FileSettingsDialog";
 import { EditorRightRail } from "./EditorRightRail";
 import { EditorErrorBoundary } from "./EditorErrorBoundary";
 import { EditorError, EditorLoading, EditorNotFound } from "./EditorStates";
 import { LeftPanel, type EditorLeftTab } from "./LeftPanel";
+import { MaterialCanvas } from "./MaterialCanvas";
 
 const EMPTY_SELECTION: SelectionInfo = { text: "", from: 0, to: 0, empty: true };
 // The host can remount the editor when switching DSH sessions.
@@ -61,6 +61,7 @@ const seenReviewKeys = new Set<string>();
 interface EditorWorkbenchProps {
   novelId: string;
   initialChapterId?: string | null;
+  initialMaterialId?: string | null;
 }
 
 /**
@@ -68,7 +69,7 @@ interface EditorWorkbenchProps {
  * 职责：目录树 + 章节草稿 + 自动保存 + EditorBridge 注入 + 三栏布局 +
  * 沉浸模式 + 主题 + 快捷键 + 各种加载/错误态。
  */
-export function EditorWorkbench({ novelId, initialChapterId = null }: EditorWorkbenchProps) {
+export function EditorWorkbench({ novelId, initialChapterId = null, initialMaterialId = null }: EditorWorkbenchProps) {
   const router = useRouter();
   const pathname = usePathname();
   /** 插件自己的查询串（不是 window.location 那份）：切回界面时就是按它恢复的 */
@@ -89,6 +90,7 @@ export function EditorWorkbench({ novelId, initialChapterId = null }: EditorWork
     null,
   );
   const [initialChapterPending, setInitialChapterPending] = React.useState(Boolean(initialChapterId));
+  const [materialId, setMaterialId] = React.useState<string | null>(initialMaterialId);
 
   const [theme, setTheme] = React.useState<EditorTheme>("light");
   const [selection, setSelection] = React.useState<SelectionInfo>(EMPTY_SELECTION);
@@ -106,7 +108,6 @@ export function EditorWorkbench({ novelId, initialChapterId = null }: EditorWork
   const rightDrawerRef = React.useRef<HTMLElement>(null);
   const { present: rightDrawerPresent, ...rightDrawerMotion } = useOverlayMotion(!isWide && drawerRightOpen, rightDrawerRef);
   const [historyChapterId, setHistoryChapterId] = React.useState<string | null>(null);
-  const [composeOpen, setComposeOpen] = React.useState(false);
   const [fileSettingsOpen, setFileSettingsOpen] = React.useState(false);
   const companionSettings = useCompanionSettings();
   const companion = companionSettings.enabled;
@@ -217,6 +218,24 @@ export function EditorWorkbench({ novelId, initialChapterId = null }: EditorWork
   React.useEffect(() => {
     if ((tab as string) === "research") setTab("archives");
   }, [tab, setTab]);
+
+  React.useEffect(() => {
+    if (!initialMaterialId) return;
+    setTab("materials");
+    if (isDesktop) setLeftOpen(true);
+  }, [initialMaterialId, isDesktop, setLeftOpen, setTab]);
+
+  const syncMaterialRoute = React.useCallback((id: string | null) => {
+    const route = routeRef.current;
+    const params = new URLSearchParams(route.searchString);
+    if (id) params.set("materialId", id);
+    else params.delete("materialId");
+    const query = params.toString();
+    if (query !== route.searchString) {
+      route.searchString = query;
+      route.router.replace(query ? `${route.pathname}?${query}` : route.pathname);
+    }
+  }, []);
 
   const syncChapterRoute = React.useCallback((id: string | null) => {
     seenChapterLink.current = id;
@@ -372,13 +391,23 @@ export function EditorWorkbench({ novelId, initialChapterId = null }: EditorWork
         setChapterId(nextId);
       }
       closeReviewOnChapterSelect.current();
+      setMaterialId(null);
+      syncMaterialRoute(null);
       syncChapterRoute(nextId);
       setDrawerLeftOpen(false);
       return true;
     } catch {
       return false;
     }
-  }, [chapterId, flush, setChapterId, syncChapterRoute]);
+  }, [chapterId, flush, setChapterId, syncChapterRoute, syncMaterialRoute]);
+
+  const selectMaterial = React.useCallback((id: string) => {
+    setMaterialId(id);
+    setTab("materials");
+    if (isDesktop) setLeftOpen(true);
+    else setDrawerLeftOpen(false);
+    syncMaterialRoute(id);
+  }, [isDesktop, setTab, setLeftOpen, syncMaterialRoute]);
 
   const initializedChapter = React.useRef(false);
   React.useEffect(() => {
@@ -833,7 +862,7 @@ export function EditorWorkbench({ novelId, initialChapterId = null }: EditorWork
             })}
           />
         ) : null}
-        {immersive ? null : (
+        {immersive || materialId ? null : (
           <EditorHeader
             novelId={novelId}
             novel={tree?.novel ?? null}
@@ -850,7 +879,6 @@ export function EditorWorkbench({ novelId, initialChapterId = null }: EditorWork
             theme={theme}
             onBack={goBack}
             onOverview={goOverview}
-            onCompose={chapterId && !reviewTarget ? () => setComposeOpen(true) : undefined}
             onOpenFileSettings={() => setFileSettingsOpen(true)}
             companion={companion}
             onToggleCompanion={toggleCompanion}
@@ -886,7 +914,7 @@ export function EditorWorkbench({ novelId, initialChapterId = null }: EditorWork
               <aside
                 style={{ width: Math.min(leftPanel.width, panelWidth * 0.28) }}
                 className={cn("min-h-0 shrink-0 overflow-hidden", leftInlineVisible ? "flex" : "hidden")}
-                aria-label={tr("目录、章纲、设定与档案")}
+                aria-label={tr("目录、章纲、设定、档案与素材池")}
                 aria-hidden={leftInlineVisible ? undefined : true}
               >
                 <LeftPanel
@@ -899,6 +927,8 @@ export function EditorWorkbench({ novelId, initialChapterId = null }: EditorWork
                   onTabChange={setTab}
                   actions={directoryActions}
                   onSelectChapter={selectChapter}
+                  activeMaterialId={materialId}
+                  onSelectMaterial={selectMaterial}
                 />
               </aside>
               {leftInlineVisible ? (
@@ -915,7 +945,7 @@ export function EditorWorkbench({ novelId, initialChapterId = null }: EditorWork
 
           {/* 中栏：正文 */}
           <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-            {hasConflict && !activeRecovery ? (
+            {!materialId && hasConflict && !activeRecovery ? (
               <div role="alert" className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-surface px-4 py-2 text-sm text-ink">
                 <p className="flex-1">{tr("章节已有新修改。请复制需要保留的内容，再打开已保存版本合并。")}</p>
                 <Button size="sm" variant="secondary" onClick={() => setDiscardRecoveryOpen(true)}>{tr("使用已保存版本")}</Button>
@@ -931,7 +961,24 @@ export function EditorWorkbench({ novelId, initialChapterId = null }: EditorWork
               onClose={() => setDiscardRecoveryOpen(false)}
               onConfirm={() => void useSavedVersion()}
             />
-            {chapterApi.error && !chapter ? (
+            {materialId ? (
+              settings ? (
+                <MaterialCanvas
+                  key={materialId}
+                  novelId={novelId}
+                  materialId={materialId}
+                  settings={settings}
+                  immersive={immersive}
+                  onExitImmersive={exitImmersive}
+                  onClose={() => {
+                    setMaterialId(null);
+                    syncMaterialRoute(null);
+                  }}
+                />
+              ) : (
+                <p role="status" className="m-auto text-sm text-ink-4">{tr("正在加载设置…")}</p>
+              )
+            ) : chapterApi.error && !chapter ? (
               <div role="alert" className="m-auto space-y-3 p-6 text-sm text-ink-3">
                 <p>{tr("正文加载失败：{error}", { error: chapterApi.error })}</p>
                 <button type="button" className="text-accent" onClick={() => void chapterApi.refresh()}>{tr("重新加载")}</button>
@@ -1032,14 +1079,15 @@ export function EditorWorkbench({ novelId, initialChapterId = null }: EditorWork
           </main>
 
           {/* 右栏：AI 协作（仅 ≥1024 内联，窄屏走抽屉） */}
-          {showRightInline ? <div role="separator" aria-orientation="vertical" aria-label={tr("拖拽调整右栏宽度")} onPointerDown={rightPanel.onPointerDown} className="w-1 shrink-0 cursor-col-resize border-l border-line bg-surface-2/40 hover:bg-accent-soft" /> : null}
-          {!isWide && rightDrawerPresent ? <button type="button" {...rightDrawerMotion} aria-label={tr("关闭助手遮罩")} className="yf-backdrop-motion absolute inset-0 z-40 bg-black/30" onClick={()=>setDrawerRightOpen(false)} /> : null}
+          {showRightInline && !materialId ? <div role="separator" aria-orientation="vertical" aria-label={tr("拖拽调整右栏宽度")} onPointerDown={rightPanel.onPointerDown} className="w-1 shrink-0 cursor-col-resize border-l border-line bg-surface-2/40 hover:bg-accent-soft" /> : null}
+          {!isWide && rightDrawerPresent && !materialId ? <button type="button" {...rightDrawerMotion} aria-label={tr("关闭助手遮罩")} className="yf-backdrop-motion absolute inset-0 z-40 bg-black/30" onClick={()=>setDrawerRightOpen(false)} /> : null}
           {/* Keep one panel mounted across collapse, immersion and responsive layouts. */}
           <aside
             ref={rightDrawerRef}
+            aria-hidden={materialId ? true : undefined}
             {...(!isWide ? rightDrawerMotion : {})}
             style={{ width: isWide ? Math.min(rightPanel.width, panelWidth * 0.38) : 440, maxWidth: "100%" }}
-            className={cn("min-h-0 min-w-0 shrink-0 overflow-hidden bg-surface", isWide ? (showRightInline ? "flex" : "hidden") : (rightDrawerPresent ? "yf-drawer-motion absolute inset-y-0 right-0 z-50 flex shadow-float" : "hidden"))}
+            className={cn(materialId && "hidden", "min-h-0 min-w-0 shrink-0 overflow-hidden bg-surface", isWide ? (showRightInline ? "flex" : "hidden") : (rightDrawerPresent ? "yf-drawer-motion absolute inset-y-0 right-0 z-50 flex shadow-float" : "hidden"))}
             aria-label={tr("AI 协作面板")}
             role={!isWide&&drawerRightOpen?"dialog":undefined}
             aria-modal={!isWide&&drawerRightOpen?true:undefined}
@@ -1068,6 +1116,8 @@ export function EditorWorkbench({ novelId, initialChapterId = null }: EditorWork
               onTabChange={setTab}
               actions={directoryActions}
               onSelectChapter={selectChapter}
+              activeMaterialId={materialId}
+              onSelectMaterial={selectMaterial}
             />
           </div>
         </Sheet>
@@ -1086,7 +1136,6 @@ export function EditorWorkbench({ novelId, initialChapterId = null }: EditorWork
           {selection.empty ? "" : tr("已选中 {n} 字", { n: selection.text.length })}
         </span>
       </div>
-      <ComposeDialog open={composeOpen} onClose={() => setComposeOpen(false)} novelId={novelId} chapterId={chapterId ?? null} />
       <FileSettingsDialog open={fileSettingsOpen} onClose={() => setFileSettingsOpen(false)} />
     </EditorBridgeProvider>
   );

@@ -5,6 +5,7 @@ import os from "node:os"
 import path from "node:path"
 import { setHarnessBridge, type HarnessAccountBalance, type HarnessBridge, type HarnessModel, type HarnessRouteOption, type HarnessStreamInput } from "./yanfield/lib/ai/harness-bridge"
 import { handleHttp } from "./http"
+import { registerLocalServerAutoStart } from "./yanfield/lib/ai/local-server"
 import { setPluginDbPath } from "./yanfield/lib/db"
 
 export const name = "dsh-clio"
@@ -419,6 +420,8 @@ function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
 export function createHttpHandler(ctx: { get?: (name: string) => unknown }) {
   return (req: NodeRequest, res: NodeResponse) => handleHttp(ctx, req, res, PREFIX)
 }
+
+registerLocalServerAutoStart();
 
 export function apply(ctx: { effect?: (fn: () => void, label?: string) => void; inject?: (deps: string[], fn: (scoped: { llm?: LlmLike; get?: (name: string) => unknown }) => void) => void; get?: (name: string) => unknown; webServer?: { register: (route: { kind: string; path: string; handler: (req: NodeRequest, res: NodeResponse) => unknown }) => () => void }; llm?: LlmLike }, config?: PluginConfig): void {
   const resolved = config ?? {}

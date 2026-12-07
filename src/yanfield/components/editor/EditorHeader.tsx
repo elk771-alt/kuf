@@ -16,7 +16,6 @@ import {
   PanelLeft,
   Feather,
   FolderOpen,
-  PenLine,
   Settings2,
   Sparkles,
   Sun,
@@ -30,6 +29,7 @@ import type { SaveState } from "@/lib/editor/types";
 import { SaveIndicator } from "./SaveIndicator";
 import { SaveButton } from "./SaveButton";
 import { useT } from "@/lib/i18n";
+import { useCompanionStatus } from "@/lib/ui/companion-status-store";
 
 export type EditorTheme = "light" | "dark";
 
@@ -50,8 +50,6 @@ interface EditorHeaderProps {
   theme: EditorTheme;
   onBack: () => void;
   onOverview: () => void;
-  /** 打开起草（带资料写一段） */
-  onCompose?: () => void;
   /** 打开本地文件设置 */
   onOpenFileSettings?: () => void;
   /** 行内伴写开关 */
@@ -96,7 +94,6 @@ export function EditorHeader({
   theme,
   onBack,
   onOverview,
-  onCompose,
   onOpenFileSettings,
   companion = false,
   onToggleCompanion,
@@ -117,6 +114,27 @@ export function EditorHeader({
   onNextChapter,
 }: EditorHeaderProps) {
   const tr = useT();
+  const companionStatus = useCompanionStatus();
+  const companionStatusLabel =
+    companionStatus.phase === "off"
+      ? tr("伴写关闭")
+      : companionStatus.phase === "waiting"
+        ? tr("伴写待命")
+        : companionStatus.phase === "loading"
+          ? tr("模型准备中…")
+          : companionStatus.phase === "ready"
+            ? tr("已就绪")
+            : tr("伴写出错");
+  const companionStatusDetail =
+    companionStatus.phase === "error"
+      ? companionStatus.message || tr("伴写没有接上")
+      : companionStatus.phase === "ready"
+        ? tr("伴写已就绪：{model}", { model: companionStatus.model ?? "" })
+        : companionStatus.phase === "waiting"
+          ? tr("把光标停在段末，停笔后会自动续写")
+          : companionStatus.phase === "loading"
+            ? tr("模型准备中…（首次加载可能要几秒）")
+            : tr("伴写关闭");
   const backText = tr(backLabel ?? "返回概览");
   const moreItems: DropdownItem[] = [
     ...(onOpenHistory ? [{ label: tr("章节版本历史"), icon: <History className="size-3.5" />, onSelect: onOpenHistory }] : []),
@@ -218,6 +236,37 @@ export function EditorHeader({
         </>}
 
         {onToggleCompanion ? (
+          <Tooltip label={companionStatusDetail}>
+            <span
+              aria-live="polite"
+              aria-label={companionStatusLabel}
+              className={cn(
+                "mr-0.5 inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px]",
+                companionStatus.phase === "error"
+                  ? "border-danger/30 bg-danger/10 text-danger"
+                  : companionStatus.phase === "ready"
+                    ? "border-accent/30 bg-accent-soft text-accent"
+                    : "border-line bg-surface-2 text-ink-3",
+              )}
+            >
+              <span
+                className={cn(
+                  "size-1.5 rounded-full",
+                  companionStatus.phase === "error"
+                    ? "bg-danger"
+                    : companionStatus.phase === "ready"
+                      ? "bg-accent"
+                      : companionStatus.phase === "loading"
+                        ? "animate-pulse bg-ink-4"
+                        : "bg-ink-4",
+                )}
+                aria-hidden
+              />
+              <span className="hidden @min-[720px]/editor-header:inline">{companionStatusLabel}</span>
+            </span>
+          </Tooltip>
+        ) : null}
+        {onToggleCompanion ? (
           <Tooltip
             label={
               companion
@@ -239,13 +288,6 @@ export function EditorHeader({
           <Tooltip label={tr("本地文件")}>
             <IconButton label={tr("打开本地文件设置")} onClick={onOpenFileSettings}>
               <FolderOpen className="size-4" />
-            </IconButton>
-          </Tooltip>
-        ) : null}
-        {onCompose ? (
-          <Tooltip label={tr("起草：带资料写一段")}>
-            <IconButton label={tr("起草")} onClick={onCompose}>
-              <PenLine className="size-4" />
             </IconButton>
           </Tooltip>
         ) : null}

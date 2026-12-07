@@ -5,7 +5,7 @@ import { EditorWorkbench } from "@/components/editor/EditorWorkbench";
 
 interface EditorPageProps {
   params: Promise<{ novelId: string }>;
-  searchParams: Promise<{ chapterId?: string | string[] }>;
+  searchParams: Promise<{ chapterId?: string | string[]; materialId?: string | string[] }>;
 }
 
 /**
@@ -16,5 +16,13 @@ export default function EditorPage({ params, searchParams }: EditorPageProps) {
   const { novelId } = React.use(params);
   const search = React.use(searchParams);
   const chapterId = Array.isArray(search.chapterId) ? search.chapterId[0] : search.chapterId;
-  return <EditorWorkbench key={novelId} novelId={novelId} initialChapterId={chapterId?.trim() || null} />;
+  const materialId = Array.isArray(search.materialId) ? search.materialId[0] : search.materialId;
+  return (
+    <EditorWorkbench
+      key={novelId}
+      novelId={novelId}
+      initialChapterId={chapterId?.trim() || null}
+      initialMaterialId={materialId?.trim() || null}
+    />
+  );
 }

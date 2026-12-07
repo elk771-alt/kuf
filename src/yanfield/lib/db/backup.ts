@@ -20,6 +20,7 @@ type Column = { name: string; type: "TEXT" | "INTEGER" | "REAL"; pk: number; not
 // Parent tables precede dependents. Book scope follows the owning novel even for chat messages.
 const tables = [
   "novels", "volumes", "chapters", "chapter_blocks", "chapter_versions", "novel_outlines", "volume_outlines", "chapter_blueprints",
+  "materials",
   "characters", "world_settings", "locations", "foreshadows", "story_archives", "chat_sessions",
   "chat_messages", "prompt_presets", "ai_logs", "agent_runs", "codex_order",
   "mind_maps", "mind_nodes", "mind_edges", "style_profiles", "knowledge_entries",

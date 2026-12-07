@@ -894,6 +894,38 @@ export type DropdownItem =
   | { label: React.ReactNode; icon?: React.ReactNode; danger?: boolean; disabled?: boolean; onSelect: () => void; hint?: React.ReactNode }
   | { separator: true };
 
+function MenuItems({ items, onSelect }: { items: DropdownItem[]; onSelect: () => void }) {
+  return (
+    <>
+      {items.map((item, index) =>
+        "separator" in item ? (
+          <div key={`sep-${index}`} className="my-1 h-px bg-line" />
+        ) : (
+          <button
+            key={index}
+            type="button"
+            role="menuitem"
+            disabled={item.disabled}
+            onClick={() => {
+              onSelect();
+              item.onSelect();
+            }}
+            className={cn(
+              "flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors duration-150",
+              item.danger ? "text-danger hover:bg-danger/10" : "text-ink hover:bg-surface-2",
+              item.disabled && "cursor-not-allowed opacity-50",
+            )}
+          >
+            {item.icon ? <span className="shrink-0 text-ink-3">{item.icon}</span> : null}
+            <span className="flex-1 truncate">{item.label}</span>
+            {item.hint ? <span className="text-[11px] text-ink-4">{item.hint}</span> : null}
+          </button>
+        ),
+      )}
+    </>
+  );
+}
+
 export function Dropdown({
   trigger,
   items,
@@ -970,36 +1002,88 @@ export function Dropdown({
               style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, width }}
               role="menu"
             >
-              {items.map((item, index) =>
-                "separator" in item ? (
-                  <div key={`sep-${index}`} className="my-1 h-px bg-line" />
-                ) : (
-                  <button
-                    key={index}
-                    type="button"
-                    role="menuitem"
-                    disabled={item.disabled}
-                    onClick={() => {
-                      setOpen(false);
-                      item.onSelect();
-                    }}
-                    className={cn(
-                      "flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors duration-150",
-                      item.danger ? "text-danger hover:bg-danger/10" : "text-ink hover:bg-surface-2",
-                      item.disabled && "cursor-not-allowed opacity-50",
-                    )}
-                  >
-                    {item.icon ? <span className="shrink-0 text-ink-3">{item.icon}</span> : null}
-                    <span className="flex-1 truncate">{item.label}</span>
-                    {item.hint ? <span className="text-[11px] text-ink-4">{item.hint}</span> : null}
-                  </button>
-                ),
-              )}
+              <MenuItems items={items} onSelect={() => setOpen(false)} />
             </div>,
             yanfieldPortal(),
           )
         : null}
     </span>
+  );
+}
+
+/**
+ * 右键上下文菜单：由触发方给出指针坐标，菜单自己负责贴边翻转与关闭。
+ * 渲染到 .yf-portal，避免被卡片的 overflow 裁切。
+ */
+export function ContextMenu({
+  point,
+  items,
+  width = 208,
+  onClose,
+}: {
+  point: { x: number; y: number } | null;
+  items: DropdownItem[];
+  width?: number;
+  onClose: () => void;
+}) {
+  const menuRef = React.useRef<HTMLDivElement>(null);
+  const open = point !== null;
+  const { present, ...motion } = useOverlayMotion(open, menuRef);
+  const [pos, setPos] = React.useState<{ top: number; left: number; openUp: boolean } | null>(null);
+
+  React.useLayoutEffect(() => {
+    if (!point) return;
+    const place = () => {
+      const menuHeight = menuRef.current?.offsetHeight ?? 0;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const left = Math.min(Math.max(8, point.x), Math.max(8, vw - width - 8));
+      const openUp = menuHeight > 0 && point.y + menuHeight > vh - 8;
+      const top = Math.max(8, Math.min(openUp ? point.y - menuHeight : point.y, vh - menuHeight - 8));
+      setPos({ top, left, openUp });
+    };
+    place();
+    const frame = window.requestAnimationFrame(place);
+    const dismiss = () => onClose();
+    const onPointerDown = (event: PointerEvent) => {
+      // shadow DOM 下 event.target 会被重定向到 host，必须用 composedPath 判断
+      if (isInsideComposedPath(event, [menuRef.current])) return;
+      onClose();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      onClose();
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("blur", dismiss);
+    window.addEventListener("resize", dismiss);
+    window.addEventListener("scroll", dismiss, true);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("blur", dismiss);
+      window.removeEventListener("resize", dismiss);
+      window.removeEventListener("scroll", dismiss, true);
+    };
+  }, [point, width, onClose]);
+
+  if (!present) return null;
+
+  return createPortal(
+    <div
+      ref={menuRef}
+      {...motion}
+      data-yf-menu-side={pos?.openUp ? "above" : undefined}
+      className="yf-menu-motion fixed z-[80] overflow-hidden rounded-lg border border-line bg-surface p-1 shadow-float"
+      style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, width }}
+      role="menu"
+    >
+      <MenuItems items={items} onSelect={onClose} />
+    </div>,
+    yanfieldPortal(),
   );
 }
 

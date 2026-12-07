@@ -32,15 +32,15 @@ jobs:
         run: |
           version="$(node -p 'require("./package.json").version')"
           npm pack --quiet --pack-destination "$RUNNER_TEMP"
-          archive="$RUNNER_TEMP/dsh-yanfield.tgz"
-          mv "$RUNNER_TEMP/dsh-yanfield-$version.tgz" "$archive"
+          archive="$RUNNER_TEMP/dsh-clio.tgz"
+          mv "$RUNNER_TEMP/dsh-clio-$version.tgz" "$archive"
           for entry in package.json cordis.patch.yml dist/host.js dist/client.js icon.svg; do
             tar -xOzf - "package/$entry" < "$archive" > /dev/null
           done
       - uses: actions/upload-artifact@v6
         with:
-          name: dsh-yanfield-package
-          path: ${{ runner.temp }}/dsh-yanfield.tgz
+          name: dsh-clio-package
+          path: ${{ runner.temp }}/dsh-clio.tgz
           if-no-files-found: error
 
   release:
@@ -51,7 +51,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v7
         with:
-          name: dsh-yanfield-package
+          name: dsh-clio-package
       - name: 发布 GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -60,7 +60,7 @@ jobs:
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then
             args+=(--prerelease)
           fi
-          gh release create "$GITHUB_REF_NAME" dsh-yanfield.tgz "${args[@]}"
+          gh release create "$GITHUB_REF_NAME" dsh-clio.tgz "${args[@]}"
 
   npm:
     needs: release
@@ -75,11 +75,11 @@ jobs:
           package-manager-cache: false
       - uses: actions/download-artifact@v7
         with:
-          name: dsh-yanfield-package
+          name: dsh-clio-package
       - name: 使用 Trusted Publishing 发布 npm 包
         run: |
           dist_tag=latest
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then
             dist_tag=next
           fi
-          npm publish ./dsh-yanfield.tgz --access public --tag "$dist_tag"
+          npm publish ./dsh-clio.tgz --access public --tag "$dist_tag"

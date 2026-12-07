@@ -11,6 +11,8 @@ interface SelectionToolbarProps {
   editor: Editor | null;
   selection: SelectionInfo;
   onAskAi: () => void;
+  /** 素材页等没有章节 AI 的场景隐藏「问 AI」 */
+  showAi?: boolean;
   /** 把选中的正文存进碎片池（P3 组装故事的原料） */
   onSaveFragment?: () => void;
 }
@@ -29,7 +31,7 @@ const ACTION_CLASS =
  * 选中文字时浮出的迷你工具条：加粗 / 斜体 / 高亮 / 复制 / 问 AI。
  * 用 mousedown + preventDefault 保住选区，避免点击工具条时选区丢失。
  */
-export function SelectionToolbar({ editor, selection, onAskAi, onSaveFragment }: SelectionToolbarProps) {
+export function SelectionToolbar({ editor, selection, onAskAi, showAi = true, onSaveFragment }: SelectionToolbarProps) {
   const tr = useT();
   const [position, setPosition] = React.useState<ToolbarPosition | null>(null);
 
@@ -131,14 +133,16 @@ export function SelectionToolbar({ editor, selection, onAskAi, onSaveFragment }:
           <BookmarkPlus className="size-3.5" aria-hidden />
         </button>
       ) : null}
-      <button
-        type="button"
-        className={cn(ACTION_CLASS, "text-accent")}
-        title={tr("把选中文本交给 AI")}
-        onMouseDown={run(onAskAi)}
-      >
-        <Sparkles className="size-3.5" aria-hidden />
-      </button>
+      {showAi ? (
+        <button
+          type="button"
+          className={cn(ACTION_CLASS, "text-accent")}
+          title={tr("把选中文本交给 AI")}
+          onMouseDown={run(onAskAi)}
+        >
+          <Sparkles className="size-3.5" aria-hidden />
+        </button>
+      ) : null}
     </div>
   );
 }

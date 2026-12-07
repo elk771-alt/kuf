@@ -7,6 +7,7 @@ import { blocksWithIds, toBlockRows } from "@/lib/blocks";
 import { replaceChapterBlocks } from "@/lib/db/chapter-blocks";
 import { CHAPTER_STATUSES, pickEnum, pickFields, readBody, type FieldSpec } from "@/app/api/_lib/http";
 import { maybeAutoSnapshot } from "@/lib/files";
+import { hydrateChapterMaterials, syncChapterMaterialEdges, syncChapterMaterials } from "@/lib/db/materials";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,7 +24,8 @@ const CHAPTER_FIELDS: FieldSpec = {
 export const GET = handle<{ id: string }>(async (_request, { params }) => {
   const chapter = repo.getChapter(params.id);
   if (!chapter) return notFound("章节不存在");
-  return ok(chapter);
+  const content = hydrateChapterMaterials(chapter.content);
+  return ok({ ...chapter, content, wordCount: countWords(content) });
 });
 
 export const PATCH = handle<{ id: string }>(async (request, { params }) => {
@@ -50,6 +52,9 @@ export const PATCH = handle<{ id: string }>(async (request, { params }) => {
     }
     let blocks: ReturnType<typeof blocksWithIds> | null = null;
     if (contentChanged) {
+      // 联动素材块：先把块内正文回写素材，章节自有段落不受影响。
+      syncChapterMaterials(patch.content as string);
+      syncChapterMaterialEdges(params.id, patch.content as string);
       // 正文原样落库（编辑器负责带 ID），投影用派生 ID 建；字数以服务端为准。
       blocks = blocksWithIds(patch.content as string);
       patch.wordCount = countWords(patch.content as string);

@@ -3,6 +3,7 @@ import * as React from "react";
 import {ChevronDown,Compass,Eraser,Gauge,Layers,ListTree,PenLine,Sparkles} from "lucide-react";
 import {Button,Dropdown,useToast} from "@/components/ui/kit";
 import {useEditorBridge} from "@/lib/editor/bridge";
+import {PolishDialog} from "@/components/ai/PolishDialog";
 import {handToAssistant} from "@/lib/editor/hand-off";
 import {useT} from "@/lib/i18n";
 import type {AiFeature,ContextConfig} from "@/lib/types";
@@ -87,11 +88,16 @@ export interface AiTaskBarProps {
 export function AiTaskBar({chapterId,selection,className}:AiTaskBarProps) {
   const bridge=useEditorBridge(),{toast}=useToast();
   const tr=useT();
+  const [polishSelection,setPolishSelection]=React.useState<string|null>(null);
   const run=(task:TaskDef)=>{
     const selected=(selection??bridge?.getSelectionText()??"").trim();
     if(task.needsSelection&&!selected){toast({title:tr("先在正文中选中要处理的段落"),tone:"error"});return;}
+    if(task.key==="polish"){setPolishSelection(selected);return;}
     const instruction=task.feature==="continue"?"承接当前章末尾续写约600字，追加到本章，不新建下一章。":task.needsSelection?`${task.label}当前选中的段落，保持其余正文和人物事实不变。`:task.instruction||task.hint;
     handToAssistant({reference:chapterId?{type:"chapter",id:chapterId,label:"当前章节"}:null,taskId:`shortcut-${task.key}`,taskLabel:task.label,prompt:instruction,selection:task.needsSelection?selected:undefined,autoSend:true});
   };
-  return <Dropdown align="start" width={236} trigger={<Button className={cn("h-7 gap-1 px-1.5 text-accent",className)} size="sm" variant="ghost" aria-label={tr("AI 快捷任务")} title={tr("AI 快捷任务")} aria-haspopup="menu" disabled={!chapterId} icon={<Sparkles className="size-3.5"/>}><ChevronDown className="size-3" aria-hidden /></Button>} items={TASKS.map(task=>({label:tr(task.label),icon:task.icon,disabled:!chapterId,onSelect:()=>run(task)}))}/>;
+  return <>
+    <Dropdown align="start" width={236} trigger={<Button className={cn("h-7 gap-1 px-1.5 text-accent",className)} size="sm" variant="ghost" aria-label={tr("AI 快捷任务")} title={tr("AI 快捷任务")} aria-haspopup="menu" disabled={!chapterId} icon={<Sparkles className="size-3.5"/>}><ChevronDown className="size-3" aria-hidden /></Button>} items={TASKS.map(task=>({label:tr(task.label),icon:task.icon,disabled:!chapterId,onSelect:()=>run(task)}))}/>
+    <PolishDialog open={polishSelection!==null} selection={polishSelection??""} chapterId={chapterId} onClose={()=>setPolishSelection(null)} />
+  </>;
 }

@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { resolveDbPath } from "./data-path.mjs";
 import { blocksWithIds } from "../blocks";
+import { countWords } from "../ui/cn";
 
 /**
  * SQLite 访问层（使用 Node 内置 node:sqlite，零原生依赖）
@@ -50,6 +51,22 @@ CREATE TABLE IF NOT EXISTS chapter_versions (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_chapter_versions_chapter ON chapter_versions(chapter_id, created_at DESC);
+`;
+
+const MATERIAL_SCHEMA = `
+CREATE TABLE IF NOT EXISTS materials (
+  id TEXT PRIMARY KEY,
+  novel_id TEXT NOT NULL REFERENCES novels(id) ON DELETE CASCADE,
+  title TEXT NOT NULL DEFAULT '',
+  content TEXT NOT NULL DEFAULT '',
+  summary TEXT NOT NULL DEFAULT '',
+  tags TEXT NOT NULL DEFAULT '[]',
+  color TEXT NOT NULL DEFAULT '',
+  word_count INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_materials_novel ON materials(novel_id, updated_at DESC);
 `;
 
 const STYLE_PROFILE_SCHEMA = `
@@ -177,7 +194,8 @@ CREATE TABLE IF NOT EXISTS novels (
   forbidden_words TEXT NOT NULL DEFAULT '[]',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
-  last_opened_at TEXT
+  last_opened_at TEXT,
+  sort_order INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_novels_updated ON novels(updated_at DESC);
 
@@ -210,6 +228,8 @@ CREATE INDEX IF NOT EXISTS idx_chapters_novel ON chapters(novel_id, order_index)
 CREATE INDEX IF NOT EXISTS idx_chapters_volume ON chapters(volume_id, order_index);
 
 ${CHAPTER_VERSION_SCHEMA}
+
+${MATERIAL_SCHEMA}
 
 CREATE TABLE IF NOT EXISTS novel_outlines (
   id TEXT PRIMARY KEY,
@@ -440,6 +460,17 @@ function columnsOf(db: DB, table: string): Set<string> {
   return new Set((db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name));
 }
 
+function materialHtmlFromText(text: string): string {
+  const trimmed = String(text ?? "").trim();
+  if (!trimmed) return "";
+  const escape = (value: string) =>
+    value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  return trimmed
+    .split(/\n{2,}/)
+    .map((paragraph) => `<p>${escape(paragraph).replace(/\n/g, "<br>")}</p>`)
+    .join("");
+}
+
 /**
  * 按 PRAGMA user_version 顺序执行的迁移；MIGRATIONS[i] 把库从版本 i 升到 i + 1。
  * 以后改表结构只追加新迁移，不要修改已发布的迁移。
@@ -598,6 +629,56 @@ const MIGRATIONS: ((db: DB) => void)[] = [
   // v12：个人知识库。跨作品的词条，写作/起草时按条引用。
   (db) => {
     db.exec(KNOWLEDGE_SCHEMA);
+  },
+  // v13：书架自定义顺序。初始顺序与当前「最近更新」一致，之后由作者拖拽改写。
+  (db) => {
+    if (!columnsOf(db, "novels").has("sort_order")) {
+      db.exec("ALTER TABLE novels ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0");
+    }
+    const rows = db
+      .prepare("SELECT id FROM novels ORDER BY COALESCE(last_opened_at, updated_at) DESC, created_at DESC")
+      .all() as { id: string }[];
+    const update = db.prepare("UPDATE novels SET sort_order = ? WHERE id = ?");
+    rows.forEach((row, index) => update.run(index, row.id));
+  },
+  // v14：素材池。把画布上已有的自由素材/笔记回填成可独立写作的素材文档，节点改为引用素材。
+  (db) => {
+    db.exec(MATERIAL_SCHEMA);
+    const rows = db
+      .prepare(
+        `SELECT n.id, n.title, n.note, n.created_at, n.updated_at, m.novel_id
+         FROM mind_nodes n JOIN mind_maps m ON m.id = n.map_id
+         WHERE n.kind IN ('fragment', 'note') AND COALESCE(n.ref_kind, '') = ''`,
+      )
+      .all() as {
+      id: string;
+      title: string;
+      note: string;
+      created_at: string;
+      updated_at: string;
+      novel_id: string;
+    }[];
+    const insert = db.prepare(
+      `INSERT OR IGNORE INTO materials (id, novel_id, title, content, summary, tags, color, word_count, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+    );
+    const link = db.prepare("UPDATE mind_nodes SET ref_kind = 'material', ref_id = ? WHERE id = ?");
+    for (const row of rows) {
+      const content = materialHtmlFromText(row.note);
+      insert.run(
+        row.id,
+        row.novel_id,
+        row.title || "未命名素材",
+        content,
+        String(row.note ?? "").trim().slice(0, 160),
+        "[]",
+        "",
+        countWords(content),
+        row.created_at,
+        row.updated_at,
+      );
+      link.run(row.id, row.id);
+    }
   },
 ];
 

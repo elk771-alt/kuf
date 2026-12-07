@@ -38,6 +38,8 @@ export interface Novel {
   createdAt: string;
   updatedAt: string;
   lastOpenedAt: string | null;
+  /** 书架自定义顺序：数值越小越靠前 */
+  sortOrder: number;
 }
 
 export interface Volume {
@@ -1060,4 +1062,18 @@ export interface SystemInfo {
   dbPath: string;
   dataDir: string;
   customDbPath: boolean;
+}
+
+/** 素材文档：素材池与画布素材节点共享同一条记录 */
+export interface Material {
+  id: string;
+  novelId: string;
+  title: string;
+  content: string;
+  summary: string;
+  tags: string;
+  color: string;
+  wordCount: number;
+  createdAt: string;
+  updatedAt: string;
 }

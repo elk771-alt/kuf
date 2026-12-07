@@ -14,9 +14,10 @@ import { LibraryToolbar } from "@/components/library/LibraryToolbar";
 import { NovelGrid, NovelGridSkeleton } from "@/components/library/NovelGrid";
 import { CreateNovelDialog } from "@/components/library/CreateNovelDialog";
 import { EditNovelDialog } from "@/components/library/EditNovelDialog";
-import { filterAndSortNovels } from "@/components/library/utils";
+import { filterAndSortNovels, moveNovel, openNovelFolder } from "@/components/library/utils";
 import {
   GENRE_ALL,
+  type DropSide,
   type NovelListItem,
   type NovelListResponse,
   type NovelMeta,
@@ -50,6 +51,7 @@ export default function LibraryPage() {
   const [editing, setEditing] = React.useState<NovelListItem | null>(null);
   const [deleting, setDeleting] = React.useState<NovelListItem | null>(null);
   const [deleteLoading, setDeleteLoading] = React.useState(false);
+  const savingOrderRef = React.useRef(false);
 
   const novels = React.useMemo<NovelListItem[]>(() => {
     const items = data?.items ?? [];
@@ -118,7 +120,37 @@ export default function LibraryPage() {
     );
   }, [novels]);
 
-;
+  // 拖拽换序：以完整的作品列表（忽略搜索与筛选）为基准调整，保存后切到自定义顺序。
+  const handleReorder = React.useCallback(
+    async (draggedId: string, targetId: string, side: DropSide) => {
+      if (savingOrderRef.current) return;
+      savingOrderRef.current = true;
+      const base = filterAndSortNovels(novels, { search: "", genre: GENRE_ALL, sort });
+      const ids = moveNovel(base, draggedId, targetId, side).map((novel) => novel.id);
+      try {
+        await apiPost("/api/novels/order", { ids });
+        setSort("custom");
+        await refresh();
+        toast({ title: tr("排序已保存"), tone: "success" });
+      } catch (cause) {
+        toast({ title: tr("排序保存失败"), description: errorMessage(cause), tone: "error" });
+      } finally {
+        savingOrderRef.current = false;
+      }
+    },
+    [novels, sort, refresh, toast, tr],
+  );
+
+  const openFolder = React.useCallback(
+    async (novel: NovelListItem) => {
+      try {
+        await openNovelFolder(novel.id);
+      } catch (cause) {
+        toast({ title: tr("打开作品文件夹失败"), description: errorMessage(cause), tone: "error" });
+      }
+    },
+    [toast, tr],
+  );
 
   const confirmDelete = async () => {
     if (!deleting) return;
@@ -237,7 +269,25 @@ export default function LibraryPage() {
               />
             </div>
           ) : (
-            <NovelGrid items={visible} onDelete={setDeleting} onEdit={setEditing} />
+            <>
+              <NovelGrid
+                items={visible}
+                onDelete={setDeleting}
+                onEdit={setEditing}
+                onOpenFolder={openFolder}
+                onReorder={handleReorder}
+              />
+              <button
+                type="button"
+                onClick={() => setCreateOpen(true)}
+                className="group mt-3 flex min-h-[30vh] w-full items-center justify-center rounded-xl border border-transparent text-[12px] text-ink-4 opacity-50 transition-all hover:border-dashed hover:border-line hover:bg-surface/40 hover:text-ink-2 hover:opacity-100 focus-visible:border-dashed focus-visible:border-line focus-visible:text-ink-2 focus-visible:opacity-100 focus-visible:outline-none"
+              >
+                <span className="inline-flex items-center gap-1.5 font-medium">
+                  <Plus className="size-4" aria-hidden />
+                  {tr("点击空白处新建作品")}
+                </span>
+              </button>
+            </>
           )}
         </div>
       </div>

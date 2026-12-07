@@ -116,6 +116,7 @@ const NOVEL_COLS: Record<string, string> = {
   styleGuide: "style_guide",
   pov: "pov",
   forbiddenWords: "forbidden_words",
+  sortOrder: "sort_order",
 };
 
 function novelFromRow(r: Row): Novel {
@@ -138,6 +139,7 @@ function novelFromRow(r: Row): Novel {
     createdAt: s(r.created_at),
     updatedAt: s(r.updated_at),
     lastOpenedAt: r.last_opened_at ? s(r.last_opened_at) : null,
+    sortOrder: n(r.sort_order),
   };
 }
 
@@ -155,6 +157,7 @@ export function getNovel(id: ID): Novel | undefined {
 export function createNovel(input: CreateNovelInput): Novel {
   const now = nowIso();
   const id = uid("nov");
+  const maxOrder = Number((get<{ v: number }>("SELECT COALESCE(MAX(sort_order), -1) AS v FROM novels")?.v ?? -1));
   const data: Novel = {
     id,
     title: input.title || "未命名作品",
@@ -174,11 +177,12 @@ export function createNovel(input: CreateNovelInput): Novel {
     createdAt: now,
     updatedAt: now,
     lastOpenedAt: now,
+    sortOrder: Number.isFinite(maxOrder) ? maxOrder + 1 : 0,
   };
   run(
-    `INSERT INTO novels (id,title,subtitle,author,genre,template_id,tags,synopsis,cover_key,status,word_goal,target_chapters,style_guide,pov,forbidden_words,created_at,updated_at,last_opened_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    [data.id, data.title, data.subtitle, data.author, data.genre, data.templateId, toJson(data.tags), data.synopsis, data.coverKey, data.status, data.wordGoal, data.targetChapters, data.styleGuide, data.pov, toJson(data.forbiddenWords), now, now, now],
+    `INSERT INTO novels (id,title,subtitle,author,genre,template_id,tags,synopsis,cover_key,status,word_goal,target_chapters,style_guide,pov,forbidden_words,created_at,updated_at,last_opened_at,sort_order)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    [data.id, data.title, data.subtitle, data.author, data.genre, data.templateId, toJson(data.tags), data.synopsis, data.coverKey, data.status, data.wordGoal, data.targetChapters, data.styleGuide, data.pov, toJson(data.forbiddenWords), now, now, now, data.sortOrder],
   );
   return data;
 }
@@ -196,6 +200,29 @@ export function deleteNovel(id: ID): void {
 
 export function touchNovel(id: ID): void {
   run("UPDATE novels SET last_opened_at = ? WHERE id = ?", [nowIso(), id]);
+}
+
+/**
+ * 按给定 id 顺序重写书架自定义顺序。
+ * - 未知或重复的 id 忽略；没出现在列表里的作品按原顺序接在后面。
+ * - 只改 sort_order，不碰 updated_at，避免拖拽影响「最近更新」。
+ */
+export function reorderNovels(ids: ID[]): void {
+  const existing = all<Row>("SELECT id FROM novels ORDER BY sort_order, COALESCE(last_opened_at, updated_at) DESC").map((row) => s(row.id));
+  const known = new Set(existing);
+  const seen = new Set<string>();
+  const ordered: string[] = [];
+  for (const id of ids) {
+    if (!known.has(id) || seen.has(id)) continue;
+    seen.add(id);
+    ordered.push(id);
+  }
+  for (const id of existing) {
+    if (!seen.has(id)) ordered.push(id);
+  }
+  tx(() => {
+    ordered.forEach((id, index) => run("UPDATE novels SET sort_order = ? WHERE id = ?", [index, id]));
+  });
 }
 
 /* ============================== 卷 ============================== */

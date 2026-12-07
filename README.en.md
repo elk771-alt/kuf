@@ -11,7 +11,7 @@ Your book stays local, the model is the DeepSeek you already configured, and eve
 
 [![DSH version](https://img.shields.io/badge/DSH-%E2%89%A5%200.2.1--rc.5-4f7864?style=flat-square)](#install)
 [![Node for builds](https://img.shields.io/badge/Node-%E2%89%A5%2022.19-4f7864?style=flat-square)](https://nodejs.org)
-[![Version](https://img.shields.io/badge/version-0.1.1-a97f2b&style=flat-square)](https://github.com/elk771-alt/kuf/releases/latest)
+[![Version](https://img.shields.io/badge/version-1.0.10-a97f2b&style=flat-square)](https://github.com/elk771-alt/kuf/releases/latest)
 [![license](https://img.shields.io/badge/license-PolyForm%20Noncommercial-a97f2b?style=flat-square)](LICENSE)
 
 [Install](#install) · [First run](#first-run) · [Features](#features) · [AI and cost](#ai-and-cost) · [Screenshots](#screenshots) · [Data and backup](#data-and-backup) · [Troubleshooting](#troubleshooting) · [Development](#development) · [中文](README.md)

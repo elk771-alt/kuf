@@ -30,7 +30,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
         level: "error",
         scope: "page",
         message: `${error.name}: ${error.message}`,
-        data: { stack: String(error.stack ?? "").slice(0, 1500) },
+        data: { stack: String(error.stack ?? "").slice(0, 1500), componentStack: String(info.componentStack ?? "").slice(0, 2000) },
       }),
     }).catch(() => undefined);
   }

@@ -66,7 +66,7 @@ const FIELD_ASSIST_MODES: AiAssistMode[] = ["write", "continue", "polish"];
 function friendlyAiError(raw: string, tr: Translate): string {
   const text = (raw || "").trim();
   if (!text) return tr("生成失败，请稍后重试。");
-  if (/fetch failed|failed to fetch|networkerror|load failed|network request failed/i.test(text))
+  if (/fetch failed|failed to fetch|networkerror|load failed|network request failed|连不上|连接失败/i.test(text))
     return tr("网络请求失败：没能连上 AI 服务。请确认服务在运行，或点「重新生成」重试。");
   if (/aborterror|aborted/i.test(text)) return tr("已停止本次生成。");
   if (/timeout|timed out|ETIMEDOUT/i.test(text)) return tr("请求超时：模型响应较慢，请重试或换用更快的模型。");

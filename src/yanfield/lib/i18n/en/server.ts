@@ -86,6 +86,8 @@ export const server: Record<string, TranslateValue> = {
   "请求失败（{status}）": "Request failed ({status})",
   "AI 请求失败（{status}）": "AI request failed ({status})",
   "服务端没有返回流式响应": "The server did not return a stream",
+  "连不上本地或局域网模型服务，请确认 LM Studio 等服务已启动并开启 API（默认 1234 端口），或到「设置 → 模型」检查 Base URL。": "Cannot reach the local or LAN model service. Make sure LM Studio (or another server) is running with its API enabled (port 1234 by default), or check the Base URL in Settings → Models.",
+  "连不上模型服务，请检查网络、Base URL 与代理设置。": "Cannot reach the model service. Check your network, Base URL, and proxy settings.",
 
   // 请求体与通用参数
   "请求体不能为空": "The request body cannot be empty",
@@ -327,5 +329,8 @@ export const server: Record<string, TranslateValue> = {
   "这部作品已不存在。": "This book no longer exists.",
   "先告诉伴写要写什么。": "Tell the companion what to write first.",
   "先告诉伴写要写什么": "Tell the companion what to write first",
-  "模型没有返回内容，请重试。": "The model returned nothing. Try again."
+  "模型没有返回内容，请重试。": "The model returned nothing. Try again.",
+  "作品顺序格式不正确": "Invalid book order.",
+  "素材不存在": "Material not found",
+  "素材正文不能包含其他素材的联动块": "Material prose cannot contain another material block",
 }

@@ -2,6 +2,8 @@ import { handle, ok } from "@/lib/api-utils";
 import { createNode, type GraphNodeInput } from "@/lib/db/graph";
 import { readBody, requireString } from "@/app/api/_lib/http";
 import * as repo from "@/lib/repo";
+import { createMaterial, textToMaterialHtml } from "@/lib/db/materials";
+import { stripHtml } from "@/lib/ui/cn";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,5 +24,16 @@ export const POST = handle(async (request) => {
     color: typeof body.color === "string" ? body.color : "",
     source: typeof body.source === "string" ? body.source : "canvas",
   };
+  if ((input.kind === "fragment" || input.kind === "note") && !body.refKind) {
+    const content = textToMaterialHtml(input.body ?? "");
+    const material = createMaterial(novelId, {
+      title: input.title || "未命名素材",
+      content,
+    });
+    input.title = material.title;
+    input.body = stripHtml(content).slice(0, 500);
+    input.refKind = "material";
+    input.refId = material.id;
+  }
   return ok(createNode(novelId, input), { status: 201 });
 });

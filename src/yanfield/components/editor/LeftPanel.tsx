@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Archive, BookOpen, ListTree, ScrollText } from "lucide-react";
+import { Archive, BookOpen, ListTree, ScrollText, Layers } from "lucide-react";
 import { type TabItem } from "@/components/ui/kit";
 import type { EditorTab, NovelTree, TreeActions } from "@/lib/editor/types";
 import { cn } from "@/lib/ui/cn";
@@ -9,13 +9,14 @@ import { ArchiveInlinePanel } from "./ArchiveInlinePanel";
 import { ChapterTree } from "./ChapterTree";
 import { CodexPanel } from "./CodexPanel";
 import { OutlineInlinePanel } from "./OutlineInlinePanel";
+import { MaterialPoolPanel } from "./MaterialPoolPanel";
 import { useT } from "@/lib/i18n";
 
-/** 左栏四个标签页：目录 / 章纲 / 设定 / 档案 */
-export type EditorLeftTab = EditorTab | "codex";
+/** 左栏五个标签页：目录 / 章纲 / 设定 / 档案 / 素材池 */
+export type EditorLeftTab = EditorTab | "codex" | "materials";
 
 function isEditorLeftTab(value: unknown): value is EditorLeftTab {
-  return value === "toc" || value === "outline" || value === "codex" || value === "archives";
+  return value === "toc" || value === "outline" || value === "codex" || value === "archives" || value === "materials";
 }
 
 interface LeftPanelProps {
@@ -28,6 +29,8 @@ interface LeftPanelProps {
   onTabChange: (tab: EditorLeftTab) => void;
   actions: TreeActions;
   onSelectChapter: (chapterId: string) => Promise<boolean>;
+  activeMaterialId?: string | null;
+  onSelectMaterial?: (materialId: string) => void;
 }
 
 /** 编辑器左栏：目录 / 章纲 / 设定 / 档案 四个标签页 */
@@ -41,6 +44,8 @@ export const LeftPanel = React.memo(function LeftPanel({
   onTabChange,
   actions,
   onSelectChapter,
+  activeMaterialId = null,
+  onSelectMaterial,
 }: LeftPanelProps) {
   const tr = useT();
 
@@ -56,6 +61,7 @@ export const LeftPanel = React.memo(function LeftPanel({
     { value: "outline", label: tr("章纲"), icon: <ScrollText className="size-3.5" /> },
     { value: "codex", label: tr("设定"), icon: <BookOpen className="size-3.5" /> },
     { value: "archives", label: tr("档案"), icon: <Archive className="size-3.5" /> },
+    { value: "materials", label: tr("素材池"), icon: <Layers className="size-3.5" /> },
   ];
 
   return (
@@ -120,6 +126,11 @@ export const LeftPanel = React.memo(function LeftPanel({
         {visited.has("archives") ? (
           <div className={tab === "archives" ? "h-full min-h-0" : "hidden"}>
             <ArchiveInlinePanel novelId={novelId} />
+          </div>
+        ) : null}
+        {visited.has("materials") ? (
+          <div className={tab === "materials" ? "h-full min-h-0" : "hidden"}>
+            <MaterialPoolPanel novelId={novelId} activeMaterialId={activeMaterialId} onSelect={(id) => onSelectMaterial?.(id)} />
           </div>
         ) : null}
       </div>

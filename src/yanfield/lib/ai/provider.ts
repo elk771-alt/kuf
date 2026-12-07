@@ -19,6 +19,26 @@ export class ProviderError extends Error {
   }
 }
 
+type LocalServerStarter = (provider: ProviderConfig) => Promise<boolean>;
+type LocalContextLoader = (provider: ProviderConfig, model: string, neededTokens: number) => Promise<boolean>;
+let localServerStarter: LocalServerStarter | null = null;
+let localContextLoader: LocalContextLoader | null = null;
+/** 宿主侧注册本地模型服务的自愈钩子（provider 本身不进 node 依赖，避免打进浏览器包）。 */
+export function setLocalServerStarter(starter: LocalServerStarter | null): void {
+  localServerStarter = starter;
+}
+export function setLocalContextLoader(loader: LocalContextLoader | null): void {
+  localContextLoader = loader;
+}
+
+/** 从 LM Studio 的 400 报文里取本次 prompt 需要的 tokens。 */
+function contextOverflowTokens(message: string): number | null {
+  if (!/exceed_context_size_error|available context size/i.test(message)) return null;
+  const prompt = /"n_prompt_tokens":\s*(\d+)/.exec(message)?.[1] ?? /request \((\d+) tokens\)/.exec(message)?.[1];
+  const value = Number(prompt);
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
 export function redactProviderEndpoint(endpoint: string): string {
   return endpoint.replace(/([?&](?:key|api_key|token)=)[^&]*/gi, "$1[redacted]");
 }
@@ -204,6 +224,17 @@ function withTimeout(signal?: AbortSignal): AbortSignal {
   return typeof AbortSignal.any === "function" ? AbortSignal.any([signal, timeout]) : signal;
 }
 
+/** 把底层 fetch 的「fetch failed」翻译成作者能照着排查的提示；中止/超时保持原样。 */
+function networkFailure(provider: ProviderConfig, error: unknown): unknown {
+  if (error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError")) return error;
+  return new ProviderError(
+    isLocalEndpoint(provider)
+      ? "连不上本地或局域网模型服务，请确认 LM Studio 等服务已启动并开启 API（默认 1234 端口），或到「设置 → 模型」检查 Base URL。"
+      : "连不上模型服务，请检查网络、Base URL 与代理设置。",
+    502,
+  );
+}
+
 /** 推理型模型通常不接受 temperature / max_tokens 参数，直接省略避免 400 */
 function isReasoningModel(model: string): boolean {
   return /^deepseek-(?:reasoner|r1)/i.test(model);
@@ -302,22 +333,27 @@ async function* readNdjson(body: ReadableStream<Uint8Array>): AsyncGenerator<str
 
 async function* streamOllamaNative(request: CompletionRequest): AsyncGenerator<ProviderChunk> {
   const { provider, model, messages, temperature, maxTokens, signal } = request;
-  const response = await fetch(ollamaChatUrl(provider), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model,
-      messages: messages.map(({ role, content }) => ({ role, content })),
-      stream: true,
-      think: false,
-      options: {
-        ...(typeof temperature === "number" ? { temperature } : { temperature: 0.8 }),
-        ...(maxTokens && maxTokens > 0 ? { num_predict: maxTokens } : {}),
-        num_ctx: 8192,
-      },
-    }),
-    signal: withTimeout(signal),
-  });
+  let response: Response;
+  try {
+    response = await fetch(ollamaChatUrl(provider), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model,
+        messages: messages.map(({ role, content }) => ({ role, content })),
+        stream: true,
+        think: false,
+        options: {
+          ...(typeof temperature === "number" ? { temperature } : { temperature: 0.8 }),
+          ...(maxTokens && maxTokens > 0 ? { num_predict: maxTokens } : {}),
+          num_ctx: 8192,
+        },
+      }),
+      signal: withTimeout(signal),
+    });
+  } catch (error) {
+    throw networkFailure(provider, error);
+  }
   if (!response.ok) throw await httpError(response, provider);
   if (!response.body) throw new ProviderError("模型服务没有返回内容");
   let limited = false;
@@ -362,37 +398,59 @@ async function* streamOpenAiCompatible(request: CompletionRequest): AsyncGenerat
   const localEffort = local ? localReasoningEffort(request.thinkingLevel) : undefined;
   const params=thinkingParameters(provider,model,request.thinkingLevel);
   const profile=thinkingProfile(provider,model);
-  const response = await fetch(openAiChatUrl(provider), {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...authHeaders(provider) },
-    body: JSON.stringify({
-      model,
-      messages: messages.map(({ role, content, reasoning_content, toolCalls, toolCallId }) => ({
-        role, content, reasoning_content, tool_call_id: toolCallId,
-        tool_calls: toolCalls?.map(call => ({
-          id: call.id, type: "function", function: { name: call.name, arguments: call.input },
-        })),
+  let response: Response;
+  const body = JSON.stringify({
+    model,
+    messages: messages.map(({ role, content, reasoning_content, toolCalls, toolCallId }) => ({
+      role, content, reasoning_content, tool_call_id: toolCallId,
+      tool_calls: toolCalls?.map(call => ({
+        id: call.id, type: "function", function: { name: call.name, arguments: call.input },
       })),
-      stream: true,
-      stream_options: { include_usage: true },
-      ...(localEffort ? { reasoning_effort: localEffort } : {}),
-      ...(request.disableThinking&&!reasoning&&profile.adapter==="deepseek"&&!request.thinkingLevel?{thinking:{type:"disabled"}}:{}),
-      ...(request.tools?{
-        tools:request.tools.map(tool=>({type:"function",function:tool})),
-        tool_choice:"auto",
-        ...(profile.adapter==="deepseek"&&!request.thinkingLevel?{thinking:{type:"disabled"}}:{})
-      }:request.outputFormat === "json" ? {response_format:{type:"json_object"}} : {}),
-      ...params,
-      ...(reasoning
-        ? {}
-        : {
-            temperature: temperature ?? 0.8,
-            max_tokens: maxTokens && maxTokens > 0 ? maxTokens : undefined,
-          }),
-    }),
-    signal: withTimeout(signal),
+    })),
+    stream: true,
+    stream_options: { include_usage: true },
+    ...(localEffort ? { reasoning_effort: localEffort } : {}),
+    ...(request.disableThinking&&!reasoning&&profile.adapter==="deepseek"&&!request.thinkingLevel?{thinking:{type:"disabled"}}:{}),
+    ...(request.tools?{
+      tools:request.tools.map(tool=>({type:"function",function:tool})),
+      tool_choice:"auto",
+      ...(profile.adapter==="deepseek"&&!request.thinkingLevel?{thinking:{type:"disabled"}}:{})
+    }:(request.outputFormat === "json"
+      ? (/lm\s*studio|:1234/i.test(`${provider.name} ${provider.baseUrl ?? ""}`)
+          ? { response_format: { type: "json_schema", json_schema: { name: "response", schema: { type: "object", additionalProperties: true }, strict: false } } }
+          : { response_format: { type: "json_object" } })
+      : {})),
+    ...params,
+    ...(reasoning
+      ? {}
+      : {
+          temperature: temperature ?? 0.8,
+          max_tokens: maxTokens && maxTokens > 0 ? maxTokens : undefined,
+        }),
   });
-  if (!response.ok) throw await httpError(response, provider);
+  let contextRetried = false;
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      response = await fetch(openAiChatUrl(provider), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...authHeaders(provider) },
+        body,
+        signal: withTimeout(signal),
+      });
+    } catch (error) {
+      const aborted = error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError");
+      if (!aborted && attempt === 0 && localServerStarter && await localServerStarter(provider)) continue;
+      throw networkFailure(provider, error);
+    }
+    if (response.ok) break;
+    const failure = await httpError(response, provider);
+    const needed = contextOverflowTokens(failure.message);
+    if (!contextRetried && needed && localContextLoader && await localContextLoader(provider, model, needed)) {
+      contextRetried = true;
+      continue;
+    }
+    throw failure;
+  }
 
   let outputLimited = false;
   const functionCalls=new Map<number,{id:string;name:string;arguments:string}>();
@@ -721,17 +779,26 @@ async function* streamHarness(request: CompletionRequest): AsyncGenerator<Provid
 
 export async function* streamCompletion(request: CompletionRequest): AsyncGenerator<ProviderChunk> {
   assertCompletionWithinWindow(request);
-  switch (request.provider.kind) {
-    case "demo":
-      yield* streamDemo(request);
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      switch (request.provider.kind) {
+        case "demo":
+          yield* streamDemo(request);
+          break;
+        case "harness":
+          yield* streamHarness(request);
+          break;
+        case "deepseek":
+        default:
+          yield* streamOpenAiCompatible(request);
+          break;
+      }
       break;
-    case "harness":
-      yield* streamHarness(request);
-      break;
-    case "deepseek":
-    default:
-      yield* streamOpenAiCompatible(request);
-      break;
+    } catch (error) {
+      const needed = error instanceof Error ? contextOverflowTokens(error.message) : null;
+      if (attempt === 0 && needed && localContextLoader && await localContextLoader(request.provider, request.model, needed)) continue;
+      throw error;
+    }
   }
   yield { type: "done" };
 }

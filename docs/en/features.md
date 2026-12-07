@@ -6,9 +6,9 @@ Everything the Yanfield plugin can do, by area. The interface follows the Harnes
 
 - Novel cards: cover color (eight presets), status (draft / serializing / finished), genre, volume and chapter counts, word count, last updated.
 - New book: title, genre, one-line pitch, cover color, synopsis, optional first volume.
-- Search (title / synopsis), filter by genre, sort by recent update or word count.
-- "Sample book" creates a demo manuscript for trying the UI.
-- Card menu: rename, change status, copy synopsis, delete (with confirmation).
+- Search (title / synopsis), filter by genre; sort by custom order, last updated, date created, word count, or title.
+- Drag a card to reorder the shelf; the order is saved on drop and the sort switches to **Custom order**. While a search or filter is active, dropping only changes the relative position of the visible books.
+- Right-click a card, or use its **More actions** menu: continue writing, book overview, edit details, open book folder, export Markdown, delete (with confirmation).
 
 ## 2. Novel overview
 
@@ -23,9 +23,15 @@ Everything the Yanfield plugin can do, by area. The interface follows the Harnes
 
 Three columns:
 
-- **Left rail**: outline (volume / chapter tree), chapter blueprints, notes (characters / places / world / foreshadowing), archives. On narrow panels, the left rail opens as a drawer. Floating blueprint, note, and archive windows stay available when switching left-rail tabs, so you can reference them as you write. Drag the title bar to move the window or its lower-right corner to resize it. You can also enlarge, restore, or minimize it. Long text expands in place for reading and editing.
+- **Left rail**: outline (volume / chapter tree), chapter blueprints, notes (characters / places / world / foreshadowing), archives, material pool. On narrow panels, the left rail opens as a drawer. Floating blueprint, note, and archive windows stay available when switching left-rail tabs, so you can reference them as you write. Drag the title bar to move the window or its lower-right corner to resize it. You can also enlarge, restore, or minimize it. Long text expands in place for reading and editing.
 - **Card order**: drag the handle on the right, or focus the handle and press Up or Down. Each book saves the order of cards with the same group and parent. Children move with their parent. Clear the search to reorder cards.
 - **Middle**: prose editor (Tiptap). Toolbar has undo/redo, heading levels, bold / italic / underline / strike, quote, lists, divider, a formatting toolbar and an AI menu.
+- **Material pool**: the fifth left-rail tab. Each material is a standalone article written in the same editor as prose. Creating one also adds its node to the canvas; double-clicking a material node on the canvas opens its material page.
+- **Auto arrange** lays the canvas out by structure: volumes on the left, chapters to their right, and materials left to right along their order lines; unconnected nodes go last. Chapter nodes show how many materials they hold, and material nodes show their chapter.
+- **Chapter materials**: materials connected to the current chapter by order lines appear above the prose in connection order. This area shows excerpts and order only; open the material page to edit the source text. Move them up or down, write one into the manuscript, or detach it. Writing it marks the material used and hides it from the pending list, but keeps the connection. A linked block titled **Material** stays in the prose; edits in the chapter or in the pool stay in sync. Drag the block by its left handle to move it as a whole, and the order lines on the canvas reconnect to the new sequence. Detaching removes the reference from the chapter and keeps the material.
+- A material node's editor supports AI continuation and AI polishing, with an optional direction; results are written back to the material.
+- **Draft a material** at the top of the material pool: choose AI draft, write it yourself, or import a text document. AI drafts can use the outline, characters, archives, style guide, and pasted external material; edit the result, then create the material.
+- The material page shares the chapter editor's full AI writing set: the **AI writing** menu offers continue, expand, polish, de-slop, and diagnose. Polish, expand, and de-slop preview before replacing the selection; diagnose is read-only; the feather button toggles the inline companion, and continuations append to the end of the material.
 - **Right**: AI assistant panel (section 6).
 
 Writing features:
@@ -76,6 +82,10 @@ Panel layout:
 - The active conversation stays open when switching chapters within a book. New messages use the current chapter as context, and tasks in progress keep the chapter specified when they were sent.
 - The assistant uses your latest request to choose whether to search, read, prepare note or prose edits, or prepare a deletion. Manuscript passages can serve as sources for new cards. Ask for multiple types of changes together when you need them. Use **Keep editing** on the proposal you want to revise.
 - The continuation, expansion, polishing, and AI-tone cleanup shortcuts in the manuscript toolbar use their corresponding enabled presets during prose generation. Presets guide the writing, and the current request determines what can change.
+- The feather button in the writing desk header controls the inline companion; a status chip beside it shows Off / Standing by / Preparing model / Ready / Error. A failure banner distinguishes no model, authentication, connection, and timeout errors, with Retry and Model settings actions.
+- With a local LM Studio server, if its API Server is off, Clio tries to start it after the first failed request and retries once. If LM Studio itself is closed, open it manually.
+- If the local model's context window is too small (for example 8192), Clio reloads it with a larger Context Length after the rejected request and retries. You can also cap context manually to 4k / 8k / 16k / 32k in Settings.
+- Right-click in the manuscript to polish the selection with AI; the dialog accepts an optional direction (leave it empty to only adjust the language and keep the meaning). The same menu offers cut, copy, paste, select all, undo, and redo.
 - The assistant submits batches of note additions or edits together. Each item is validated independently. The activity log shows any failed items, and successful proposals stay available for review below the reply.
 - In **Context preview**, **Use outlines only** gives the writing assistant the enabled story, volume, and chapter outlines. The assistant can check whether a chapter is empty, draft a new chapter, or append prose. In regular mode, the assistant can read manuscript passages as needed and uses the end of the target chapter for continuations.
 - Reply chips show proposals and referenced material by name. Select **View changes** below a reply to open its manuscript diff or note proposal. Continuing an edit uses that proposal as its base. A successful regeneration retires the previous proposals. A failed or stopped regeneration keeps the original reply. Reopen a conversation from history to recover an unsent draft in the same browser tab.
@@ -130,6 +140,8 @@ When prose is selected, a revision replaces only the selected text in the curren
 | `Alt + J` | Focus the AI input |
 | `Ctrl / ⌘ + K` | Quick jump (chapters / characters / settings / archives / tabs) |
 | `Ctrl / ⌘ + F` | Find in chapter |
+| `Ctrl / ⌘ + Z` | Undo |
+| `Ctrl / ⌘ + Shift + Z` or `Ctrl + Y` | Redo |
 | `Enter` | Send AI message |
 | `Shift + Enter` | Newline in the AI input |
 | `Esc` | Close overlay / leave immersive mode |

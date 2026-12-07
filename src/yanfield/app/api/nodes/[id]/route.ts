@@ -1,6 +1,7 @@
 import { handle, ok } from "@/lib/api-utils";
 import { deleteNode, getNode, updateNode, type GraphNodePatch } from "@/lib/db/graph";
 import { readBody } from "@/app/api/_lib/http";
+import { updateMaterial, textToMaterialHtml } from "@/lib/db/materials";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,6 +23,13 @@ export const PATCH = handle<{ id: string }>(async (request, { params }) => {
     h: typeof body.h === "number" ? body.h : undefined,
     collapsed: typeof body.collapsed === "boolean" ? body.collapsed : undefined,
   };
+  const existing = getNode(params.id);
+  if (existing?.refKind === "material" && existing.refId) {
+    const materialPatch: { title?: string; content?: string } = {};
+    if (patch.title !== undefined) materialPatch.title = patch.title;
+    if (patch.body !== undefined) materialPatch.content = textToMaterialHtml(patch.body);
+    if (Object.keys(materialPatch).length > 0) updateMaterial(existing.refId, materialPatch);
+  }
   return ok(updateNode(params.id, patch));
 });
 

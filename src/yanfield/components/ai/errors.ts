@@ -41,9 +41,9 @@ const RATE_RE =
   /429|rate\s*limit|too\s*many\s*requests|insufficient_quota|quota\s*exceeded|余额不足|配额不足|限流|请求过于频繁/i;
 const TIMEOUT_RE = /timeout|timed\s*out|etimedout|deadline\s*exceeded|请求超时|连接超时/i;
 const CONNECT_RE =
-  /enotfound|econnrefused|econnreset|epipe|fetch\s*failed|failed\s*to\s*fetch|network\s*error|getaddrinfo|socket\s*hang\s*up|连接失败|无法连接|连接被拒绝|base\s*url.*(错误|无效|不正确)/i;
+  /enotfound|econnrefused|econnreset|epipe|fetch\s*failed|failed\s*to\s*fetch|network\s*error|getaddrinfo|socket\s*hang\s*up|连接失败|无法连接|连不上|连接被拒绝|base\s*url.*(错误|无效|不正确)/i;
 const CONTEXT_RE =
-  /context\s*length|context_length|maximum\s*context|too\s*many\s*tokens|token\s*limit|上下文.*(超|过长|长度)|超过.*上下文/i;
+  /context\s*length|context_length|maximum\s*context|available\s*context\s*size|exceed_context_size_error|too\s*many\s*tokens|token\s*limit|上下文.*(超|过长|长度)|超过.*上下文/i;
 
 /**
  * 错误 → 中文可操作提示。
@@ -110,7 +110,7 @@ export function humanizeAiError(raw: unknown, options?: { status?: number; code?
   if (CONTEXT_RE.test(message)) {
     return {
       title: t("请求超出模型上下文长度"),
-      hint: t("请打开上下文抽屉调低「上下文预算」、关掉暂时用不到的分节后重试。"),
+      hint: t("请提高模型的上下文长度（本地模型可在 LM Studio 里调大 Context Length），或打开上下文抽屉调低「上下文预算」、关掉暂时用不到的分节后重试。"),
     };
   }
 

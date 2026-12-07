@@ -668,7 +668,7 @@ export const settings: Record<string, TranslateValue> = {
   "接受续写并写入正文": "Accept the suggestion into the chapter",
   "忽略这段续写": "Dismiss the suggestion",
   "开关伴写": "Toggle inline companion",
-  "这些设置只保存在本机。要带大纲、角色或素材写一整段，请用写作台顶栏的「起草」。": "These settings stay on this machine. To draft a full passage with outline, characters or materials, use Draft in the editor toolbar.",
+  "这些设置只保存在本机。要带大纲、角色或素材写一整段，请到素材池用「起草一篇素材」。": "These settings stay on this machine. To draft a full passage with outline, characters, or materials, use Draft a material in the material pool.",
   "跟随文风档案": "Follow style profile",
   "用当前启用的文风档案守则；没有档案时按上文自然写。": "Use the active style profile rules; without one, follow the context naturally.",
   "平实克制": "Plain and restrained",

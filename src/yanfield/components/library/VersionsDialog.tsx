@@ -82,7 +82,7 @@ export function VersionsDialog({ novelId, open, onClose }: { novelId: string; op
             <Spinner />
           </div>
         ) : (versions.data?.items.length ?? 0) === 0 ? (
-          <EmptyState icon={History} title={tr("还没有版本")} description={tr("存一个版本，把当前全书的正文留一份快照。")} />
+          <EmptyState icon={<History className="size-5" aria-hidden />} title={tr("还没有版本")} description={tr("存一个版本，把当前全书的正文留一份快照。")} />
         ) : (
           <ul className="divide-y divide-line">
             {versions.data?.items.map((version) => (

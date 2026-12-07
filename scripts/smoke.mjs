@@ -126,11 +126,59 @@ try {
   const novel = payload.items.find((item) => item.title === "插件烟测")
   assert.ok(novel, "书架应包含新建作品")
 
+  // 书架自定义顺序：保存后逐条 sortOrder 落库，未知 id 被忽略，非法 body 被拒绝
+  if (payload.items.length < 2) await api("POST", "/novels", { title: "排序陪跑" })
+  const orderBefore = (await api("GET", "/novels")).data.items
+  assert.ok(orderBefore.length >= 2)
+  const reversedIds = [...orderBefore].reverse().map((item) => item.id)
+  const savedShelfOrder = await api("POST", "/novels/order", { ids: [...reversedIds, "nov_missing"] })
+  assert.equal(savedShelfOrder.status, 200, savedShelfOrder.body)
+  const orderAfter = (await api("GET", "/novels")).data.items
+  const orderMap = new Map(orderAfter.map((item) => [item.id, item.sortOrder]))
+  assert.deepEqual(reversedIds.map((id) => orderMap.get(id)), reversedIds.map((_, index) => index), "自定义顺序应持久化")
+  assert.equal((await api("POST", "/novels/order", { ids: "not-an-array" })).status, 400)
+  assert.equal((await api("POST", "/novels/order", { ids: [1, 2] })).status, 400)
+
   // 段落块：建章带正文 → 补 ID → 换序 → 并发保护 → 编辑后投影跟随
   const chapterRes = await api("POST", "/chapters", { novelId: novel.id, title: "段落同步", content: "<p>第一段</p><p>第二段</p><p>第三段</p>" })
   assert.equal(chapterRes.status, 201)
   const syncedChapter = chapterRes.data
   assert.equal(syncedChapter.content, "<p>第一段</p><p>第二段</p><p>第三段</p>", "普通保存不改写正文")
+
+  // 素材池：素材文档 ↔ 画布节点 ↔ 章节联动块，三处共用一份正文
+  const materialCreated = await api("POST", `/novels/${novel.id}/materials`, { title: "素材联动", content: "<p>素材原句</p>" })
+  assert.equal(materialCreated.status, 201)
+  const material = materialCreated.data.material
+  assert.equal(material.wordCount, 4)
+  assert.equal(materialCreated.data.node.refKind, "material")
+  assert.equal(materialCreated.data.node.refId, material.id)
+  const linkedChapter = (await api("POST", "/chapters", { novelId: novel.id, title: "素材章", content: "" })).data
+  const linkedContent = `<p>章节自有</p><section data-material-id="${material.id}" data-material-title="素材联动"><p>素材原句</p></section>`
+  assert.equal((await api("PATCH", `/chapters/${linkedChapter.id}`, { content: linkedContent })).status, 200)
+  assert.equal((await api("GET", `/materials/${material.id}`)).data.content, "<p>素材原句</p>", "章节保存回写素材")
+  assert.equal((await api("PATCH", `/materials/${material.id}`, { content: "<p>素材改句</p>" })).status, 200)
+  const hydrated = await api("GET", `/chapters/${linkedChapter.id}`)
+  assert.match(hydrated.data.content, /素材改句/, "章节读取用素材最新正文")
+  assert.match(hydrated.data.content, /章节自有/, "章节自有文字不受影响")
+  const firstGraph = (await api("GET", `/novels/${novel.id}/graph`)).data
+  const firstChapterNode = firstGraph.nodes.find((node) => node.kind === "chapter" && node.refId === linkedChapter.id)
+  const firstMaterialNode = firstGraph.nodes.find((node) => node.refKind === "material" && node.refId === material.id)
+  assert.ok(firstChapterNode && firstMaterialNode, "素材与章节都应在画布上")
+  assert.ok(firstGraph.edges.some((edge) => edge.kind === "order" && edge.from === firstMaterialNode.id && edge.to === firstChapterNode.id), "章节保存后应保留素材到章节的顺序线")
+
+  const secondMaterial = (await api("POST", `/novels/${novel.id}/materials`, { title: "素材二", content: "<p>第二篇</p>" })).data.material
+  const reorderedContent = `<p>章节自有</p><section data-material-id="${secondMaterial.id}" data-material-title="素材二"><p>第二篇</p></section><section data-material-id="${material.id}" data-material-title="素材联动"><p>素材改句</p></section>`
+  assert.equal((await api("PATCH", `/chapters/${linkedChapter.id}`, { content: reorderedContent })).status, 200)
+  const reorderedGraph = (await api("GET", `/novels/${novel.id}/graph`)).data
+  const secondNode = reorderedGraph.nodes.find((node) => node.refKind === "material" && node.refId === secondMaterial.id)
+  const reorderedFirstNode = reorderedGraph.nodes.find((node) => node.refKind === "material" && node.refId === material.id)
+  const reorderedChapterNode = reorderedGraph.nodes.find((node) => node.kind === "chapter" && node.refId === linkedChapter.id)
+  const hasEdge = (from, to) => reorderedGraph.edges.some((edge) => edge.kind === "order" && edge.from === from && edge.to === to)
+  assert.ok(hasEdge(secondNode.id, reorderedFirstNode.id) && hasEdge(reorderedFirstNode.id, reorderedChapterNode.id), "素材块换序后画布顺序线应跟着重连")
+  assert.equal((await api("DELETE", `/materials/${secondMaterial.id}`)).status, 200)
+  assert.equal((await api("PATCH", `/materials/${material.id}`, { content: `<section data-material-id="x"></section>` })).status, 400)
+  assert.equal((await api("DELETE", `/materials/${material.id}`)).status, 200)
+  assert.equal((await api("GET", `/materials/${material.id}`)).status, 404)
   const blocks0 = await api("GET", `/chapters/${syncedChapter.id}/blocks`)
   assert.equal(blocks0.status, 200)
   assert.deepEqual(blocks0.data.blocks.map(block => block.preview), ["第一段", "第二段", "第三段"])

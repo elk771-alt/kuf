@@ -33,6 +33,15 @@ function target(change: AgentChange) {
   return { kind: change.kind, id: change.targetId ?? change.id, title: change.title, changeId: change.id }
 }
 
+/** 小模型常把 selection / append 与 edits 混用：只要给了 edits，就按 patch 处理并清掉模式专属字段。 */
+function normalizeProseArgs(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw
+  const record = raw as Record<string, unknown>
+  if (!Array.isArray(record.edits) || record.edits.length === 0 || record.mode === "patch") return raw
+  const { words: _words, minimumWords: _minimumWords, ...rest } = record
+  return { ...rest, mode: "patch" }
+}
+
 export function toolError(error: unknown) {
   if (error instanceof ZodError) {
     return { code: "INVALID_ARGUMENTS", message: "参数不合法，请按工具定义修正。",
@@ -76,9 +85,13 @@ export async function* runTools(input: {
     failures.delete(key)
     attempts.delete(key)
   }
-  const assertReason = (reason: string, key: string) => {
-    if (!reason.trim() || !request.message.includes(reason)) {
-      throw new ApiError(REASON_ERROR, 400)
+  const assertReason = (args: { reason: string }, key: string) => {
+    const reason = typeof args.reason === "string" ? args.reason.trim() : ""
+    if (!reason) throw new ApiError(REASON_ERROR, 400)
+    if (!request.message.includes(reason)) {
+      // 第一次按规则拒绝并回传作者原话；小模型仍改写时（第二次）用原话兜底，避免死循环。
+      if ((attempts.get(`${key}:reason`) ?? 0) < 1) throw new ApiError(REASON_ERROR, 400)
+      args.reason = request.message.slice(0, 160).trimEnd()
     }
     recovered(`${key}:reason`)
   }
@@ -165,7 +178,7 @@ export async function* runTools(input: {
       }
       if (call.name === "write") {
         const args = writeSchema.parse(raw)
-        assertReason(args.reason, key)
+        assertReason(args, key)
         recovered(key)
         const items = args.items.map((value, index) => {
           const itemTitle = titleOf(value)
@@ -208,7 +221,7 @@ export async function* runTools(input: {
       if (call.name === "delete") {
         const args = deleteSchema.parse(raw)
         key = `delete:${args.kind}:${args.id}`
-        assertReason(args.reason, key)
+        assertReason(args, key)
         workspace.permitted(args.kind, args.id)
         const row = workspace.observed.get(`${args.kind}:${args.id}`)
         if (!row || workspace.candidate(args.kind, args.id)) throw new Error("删除前请先读取目标对象")
@@ -224,7 +237,7 @@ export async function* runTools(input: {
       if (call.name === "split_chapter") {
         const args = splitChapterSchema.parse(raw)
         key = `split_chapter:${args.id}`
-        assertReason(args.reason, key)
+        assertReason(args, key)
         if ((attempts.get(key) ?? 0) >= 3) throw new Error("此项已多次失败，请核对后再继续")
         const change = stageChapterSplit(run, args, workspace.observed)
         step.targets = [target(change)]
@@ -239,7 +252,7 @@ export async function* runTools(input: {
       if (call.name === "organize_chapters") {
         const args = organizeChaptersSchema.parse(raw)
         key = `organize_chapters:${[...new Set([...args.changes, ...args.moves].map(item => item.id))].sort().join(",")}`
-        assertReason(args.reason, key)
+        assertReason(args, key)
         if ((attempts.get(key) ?? 0) >= 3) throw new Error("此项已多次失败，请核对后再继续")
         const previousContent = new Map(run.changes.flatMap(change => change.state === "pending"
           ? (change.chapterBatch?.entries ?? []).map(entry => [entry.before.id, entry.after.content] as const) : []))
@@ -272,7 +285,7 @@ export async function* runTools(input: {
         const args = call.name === "merge_chapters" ? { ...mergeChaptersSchema.parse(raw), kind: "merge" as const }
           : { ...moveChapterBlocksSchema.parse(raw), kind: "transfer" as const }
         key = `${call.name}:${args.id}:${args.secondId}`
-        assertReason(args.reason, key)
+        assertReason(args, key)
         if ((attempts.get(key) ?? 0) >= 3) throw new Error("此项已多次失败，请核对后再继续")
         const change = stageChapterPair(run, args, workspace.observed)
         const pair = change.chapterPair!
@@ -295,7 +308,7 @@ export async function* runTools(input: {
           : call.name === "rename_chapter" ? { ...renameChapterSchema.parse(raw), kind: "rename" as const }
           : { ...deleteChapterSchema.parse(raw), kind: "delete" as const }
         key = `${call.name}:${args.id}`
-        assertReason(args.reason, key)
+        assertReason(args, key)
         if ((attempts.get(key) ?? 0) >= 3) throw new Error("此项已多次失败，请核对后再继续")
         const change = stageChapterDirectoryAction(run, args, workspace.observed)
         step.targets = [target(change)]
@@ -313,7 +326,7 @@ export async function* runTools(input: {
         return { ok: true, changeId: change.id, title: change.title, state: "pending" }
       }
       if (call.name === "edit_prose") {
-        const args = proseSchema.parse(raw)
+        const args = proseSchema.parse(normalizeProseArgs(raw))
         if (args.mode === "patch") patch = args
         const requestedTitle = args.mode === "rewrite" ? args.title : undefined
         key = `edit_prose:${args.id ?? requestedTitle ?? run.chapterId ?? ""}`
@@ -326,7 +339,7 @@ export async function* runTools(input: {
           step.detail = "已有待审稿件，已保留该版本"
           return { ok: true, ...completed, alreadyPrepared: true }
         }
-        assertReason(args.reason, key)
+        assertReason(args, key)
         if ((attempts.get(key) ?? 0) >= 3) throw new Error("此项已多次失败，请核对后再继续")
         title = requestedTitle ?? String(args.id && workspace.observed.get(`chapter:${args.id}`)?.title || "")
         if (args.mode === "patch" && !request.writingPreset && !args.organizeNotes &&

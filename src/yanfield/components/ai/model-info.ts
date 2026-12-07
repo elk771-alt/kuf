@@ -20,6 +20,10 @@ export interface BudgetOption {
 /** 上下文预算分段：不限（0）/ 96k / 128k / 256k / 512k */
 export const BUDGET_OPTIONS: BudgetOption[] = [
   { value: 0, label: "不限" },
+  { value: 4096, label: "4k" },
+  { value: 8192, label: "8k" },
+  { value: 16384, label: "16k" },
+  { value: 32768, label: "32k" },
   { value: 96000, label: "96k" },
   { value: 128000, label: "128k" },
   { value: 256000, label: "256k" },

@@ -2,6 +2,14 @@
 
 Instructions for AI coding agents working on **Yanfield / dsh-yanfield**. Read this file before changing anything. If a request conflicts with these rules, stop and ask the repository owner.
 
+## 0. 起笔 Clio 项目规则（优先于下文砚田旧规则）
+
+- **版本号只在发布时提升一次**，且只提升一个版本（如 1.0.10 → 1.0.11）。日常修 bug、加功能、调 UI 一律**不改 package.json 的 version**，本地部署用同一版本号。
+- 日常改动记到 `CHANGELOG.md` 的「未发布」段；确认没问题、要发 npm 时再把「未发布」归入新版本号并只提升一次。
+- 本地部署统一用 `node scripts/reinstall.mjs`（构建 + 校验 + 复制 dist，不动版本、不碰 profile 依赖 spec）；确需重装依赖时才用 `plugin_manager install_bundle` 指向本地 `dsh-clio-<version>.tgz`。
+- 发布 npm 属于对外动作：必须有仓库所有者提供的 npm token，或所有者明确要求；发布前跑 `npm test`，发布后同步 npmmirror 并让所有者 revoke token。
+- 不保留砚田示例内容；全新安装的书架只有一本《故事：材质、结构、风格和银幕剧作的原理》节选（两章），不播种其他作品。
+
 ## 1. What this project is
 
 Yanfield is a **DeepSeek Harness (DSH) plugin**, not a standalone web app. It adds a long-form fiction writing desk to the Harness sidebar: a shelf of books, a three-column editor (contents · prose · AI assistant), outlines, character/world/foreshadowing notes, story archives, and an AI assistant whose prose and note changes are reviewed before they are written.

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Boxes, Search, ChevronDown, ChevronRight, ClipboardPaste, Combine, Copy, FilePlus2, FileText, Folder, GitMerge, Layers, Link2, Maximize2, Minus, PencilLine, Plus, Scissors, Sparkles, Trash2, Ungroup } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button, Dialog, IconButton, Input, Select, Spinner, Textarea, Tooltip, useToast } from "@/components/ui/kit";
-import { apiDelete, apiGet, apiPatch, apiPost, notifyDataChanged, useApi } from "@/lib/client/api";
+import { apiDelete, apiGet, apiPatch, apiPost, notifyDataChanged, requestCompletion, streamAiTask, useApi } from "@/lib/client/api";
 import { AssemblyWizard } from "@/components/fragments/AssemblyWizard";
 import { WorkflowTabs } from "@/components/layout/WorkflowTabs";
 import type { Fragment } from "@/lib/db/fragments";
@@ -40,6 +40,8 @@ export function CanvasWorkbench({ novelId }: { novelId: string }) {
   const [chapterBlocks, setChapterBlocks] = React.useState<Record<string, { items: Array<{ id: string; ordinal: number; type: string; preview: string; text?: string }>; updatedAt: string }>>({});
   const [writeNodeId, setWriteNodeId] = React.useState<string | null>(null);
   const [writeChapterId, setWriteChapterId] = React.useState("");
+  const [aiInstruction, setAiInstruction] = React.useState("");
+  const [aiBusy, setAiBusy] = React.useState<"continue" | "polish" | null>(null);
   const [chapterOptions, setChapterOptions] = React.useState<Array<{ value: string; label: string }>>([]);
   React.useEffect(() => {
     if (!data) return;
@@ -314,7 +316,15 @@ export function CanvasWorkbench({ novelId }: { novelId: string }) {
       return;
     }
     try {
-      await apiPost("/api/nodes/edges", { novelId, from: connect.from, to: target.id, kind: connect.kind });
+      const source = nodes.find((node) => node.id === connect.from);
+      let from = connect.from;
+      let to = target.id;
+      // 章节与素材之间的顺序线统一成「素材 → 章」，画布和写作页都按这个方向回溯。
+      if (connect.kind === "order" && source?.kind === "chapter" && target.kind !== "chapter") {
+        from = target.id;
+        to = source.id;
+      }
+      await apiPost("/api/nodes/edges", { novelId, from, to, kind: connect.kind });
       await refresh();
     } catch (error) {
       toast({ title: connect.kind === "order" ? tr("顺序线没有连上") : tr("关联线没有连上"), description: error instanceof Error ? error.message : undefined, tone: "error" });
@@ -329,17 +339,14 @@ export function CanvasWorkbench({ novelId }: { novelId: string }) {
     try {
       const rect = viewportRef.current?.getBoundingClientRect();
       const center = rect ? toWorld(rect.left + rect.width / 2, rect.top + rect.height / 2 + Math.random() * 40 - 20) : { x: 0, y: 0 };
-      const node = await apiPost<GraphNode>("/api/nodes", {
-        novelId,
-        kind: "fragment",
-        title: "",
-        body: "",
+      const result = await apiPost<{ material: { id: string }; node: GraphNode }>(`/api/novels/${novelId}/materials`, {
+        title: "未命名素材",
         x: Math.round(at?.x ?? center.x - NODE_W / 2),
         y: Math.round(at?.y ?? center.y),
       });
       await refresh();
-      setSelected(new Set([node.id]));
-      setEditingId(node.id);
+      setSelected(new Set([result.node.id]));
+      router.push(`/editor/${novelId}?materialId=${result.material.id}`);
     } finally {
       setBusy(false);
     }
@@ -407,16 +414,96 @@ export function CanvasWorkbench({ novelId }: { novelId: string }) {
     }
   };
 
+  /** 每章按顺序线串起来的素材链（从章往上回溯，再反转成写作顺序）。 */
+  const chapterChains = React.useMemo(() => {
+    const incoming = new Map<string, string>();
+    for (const edge of edges) {
+      if (edge.kind === "order") incoming.set(edge.to, edge.from);
+    }
+    const byId = new Map(nodes.map((node) => [node.id, node]));
+    const chains = new Map<string, GraphNode[]>();
+    for (const chapter of nodes) {
+      if (chapter.kind !== "chapter") continue;
+      const chain: GraphNode[] = [];
+      const seen = new Set<string>();
+      let cursor = incoming.get(chapter.id);
+      while (cursor && !seen.has(cursor)) {
+        seen.add(cursor);
+        const node = byId.get(cursor);
+        if (!node) break;
+        if (node.kind === "fragment" || node.kind === "note") chain.push(node);
+        cursor = incoming.get(node.id);
+      }
+      chains.set(chapter.id, chain.reverse());
+    }
+    return chains;
+  }, [nodes, edges]);
+
+  const materialChapter = React.useMemo(() => {
+    const map = new Map<string, GraphNode>();
+    for (const chapter of nodes) {
+      if (chapter.kind !== "chapter") continue;
+      for (const material of chapterChains.get(chapter.id) ?? []) {
+        if (!map.has(material.id)) map.set(material.id, chapter);
+      }
+    }
+    return map;
+  }, [nodes, chapterChains]);
+
+  /** 自适应排列：卷 → 章 → 素材，素材严格按顺序线从左到右；未连接的节点排在最后。 */
   const arrange = async () => {
-    const movable = nodes.filter((node) => !node.parentId && node.kind !== "chapter" && node.kind !== "volume");
-    const updates = movable.map((node, index) => ({ id: node.id, x: 80 + (index % 4) * 300, y: 80 + Math.floor(index / 4) * 190 }));
+    const updates = new Map<string, { x: number; y: number }>();
+    const volumes = nodes.filter((node) => node.kind === "volume").sort((a, b) => a.orderIndex - b.orderIndex);
+    let cursorY = 80;
+    const placeChapter = (chapter: GraphNode, y: number) => {
+      updates.set(chapter.id, { x: 460, y });
+      const chain = chapterChains.get(chapter.id) ?? [];
+      chain.forEach((node, index) => {
+        updates.set(node.id, { x: 820 + index * 300, y });
+      });
+      return Math.max(1, chain.length) * 170;
+    };
+    for (const volume of volumes) {
+      updates.set(volume.id, { x: 80, y: cursorY });
+      const chapters = nodes
+        .filter((node) => node.kind === "chapter" && node.parentId === volume.id)
+        .sort((a, b) => a.orderIndex - b.orderIndex);
+      let chapterY = cursorY + 16;
+      for (const chapter of chapters) {
+        chapterY += placeChapter(chapter, chapterY) + 50;
+      }
+      cursorY = Math.max(cursorY + 170, chapterY + 20);
+    }
+    const looseChapters = nodes
+      .filter((node) => node.kind === "chapter" && !volumes.some((volume) => volume.id === node.parentId))
+      .sort((a, b) => a.orderIndex - b.orderIndex);
+    for (const chapter of looseChapters) {
+      cursorY += placeChapter(chapter, cursorY) + 50;
+    }
+    let looseX = 820;
+    let looseY = cursorY + 40;
+    let looseCount = 0;
+    for (const node of nodes) {
+      if (node.kind === "block" || updates.has(node.id)) continue;
+      updates.set(node.id, { x: looseX, y: looseY });
+      looseCount += 1;
+      if (looseCount % 3 === 0) {
+        looseX = 820;
+        looseY += 170;
+      } else {
+        looseX += 300;
+      }
+    }
+    const list = [...updates.entries()].map(([id, position]) => ({ id, ...position }));
+    if (list.length === 0) return;
     setNodes((current) => current.map((node) => {
-      const update = updates.find((item) => item.id === node.id);
-      return update ? { ...node, x: update.x, y: update.y } : node;
+      const update = updates.get(node.id);
+      return update ? { ...node, ...update } : node;
     }));
     try {
-      await Promise.all(updates.map((update) => patchNode(update.id, { x: update.x, y: update.y })));
+      await Promise.all(list.map((update) => patchNode(update.id, { x: update.x, y: update.y })));
       fit();
+      toast({ title: tr("已按层级和连线顺序排列") });
     } catch {
       await refresh();
     }
@@ -711,6 +798,69 @@ export function CanvasWorkbench({ novelId }: { novelId: string }) {
   const editing = editingId ? nodeById.get(editingId) ?? null : null;
   const selectedGroup = nodes.find((node) => selected.has(node.id) && node.kind === "group") ?? null;
 
+  const patchNodeBody = async (id: string, body: string) => {
+    setNodes((current) => current.map((node) => (node.id === id ? { ...node, body } : node)));
+    await patchNode(id, { body });
+  };
+
+  const continueMaterial = async () => {
+    if (!editing || aiBusy) return;
+    const tail = editing.body.trim();
+    if (!tail) {
+      toast({ title: tr("先写几句，再让 AI 接着写"), tone: "error" });
+      return;
+    }
+    setAiBusy("continue");
+    try {
+      const result = await requestCompletion({ novelId, chapterId: null, tail: editing.body, maxChars: 240, style: "profile", customStyle: "" });
+      if (!result.text) {
+        toast({ title: tr("这次没有续写"), tone: "error" });
+        return;
+      }
+      const next = `${editing.body.replace(/\s+$/, "")}\n\n${result.text}`;
+      await patchNodeBody(editing.id, next);
+    } catch (error) {
+      toast({ title: tr("AI 续写失败"), description: error instanceof Error ? error.message : undefined, tone: "error" });
+    } finally {
+      setAiBusy(null);
+    }
+  };
+
+  const polishMaterial = async () => {
+    if (!editing || aiBusy) return;
+    const source = editing.body.trim();
+    if (!source) {
+      toast({ title: tr("先写几句，再让 AI 润色"), tone: "error" });
+      return;
+    }
+    const direction = aiInstruction.trim();
+    setAiBusy("polish");
+    let output = "";
+    try {
+      await streamAiTask({
+        novelId,
+        chapterId: null,
+        feature: "polish",
+        message: direction || "润色这段素材，保持原意和信息量，只改语言。",
+        instruction: direction || undefined,
+        selection: source,
+      }, {
+        onEvent: (event) => {
+          if (event.type === "delta") output += event.text;
+        },
+      });
+      if (!output.trim()) {
+        toast({ title: tr("这次没有润色结果"), tone: "error" });
+        return;
+      }
+      await patchNodeBody(editing.id, output.trim());
+    } catch (error) {
+      toast({ title: tr("AI 润色失败"), description: error instanceof Error ? error.message : undefined, tone: "error" });
+    } finally {
+      setAiBusy(null);
+    }
+  };
+
   return (
     <div className="flex h-full min-h-0 flex-col bg-paper text-ink">
       <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line/80 px-4 py-2.5">
@@ -851,6 +1001,8 @@ export function CanvasWorkbench({ novelId }: { novelId: string }) {
               const isVolume = node.kind === "volume";
               const isBlock = node.kind === "block";
               const children = allNodes.filter((child) => child.parentId === node.id).length;
+              const materialCount = isChapter ? (chapterChains.get(node.id)?.length ?? 0) : 0;
+              const parentChapter = !isChapter && !isVolume && !isGroup && !isBlock ? materialChapter.get(node.id) : undefined;
               const kindLabel = isVolume
                 ? tr(template.groupLabel)
                 : isChapter
@@ -879,13 +1031,14 @@ export function CanvasWorkbench({ novelId }: { novelId: string }) {
                   onDoubleClick={() => {
                     if (isChapter) router.push(`/editor/${novelId}?chapterId=${node.refId}`);
                     else if (isBlock) router.push(`/editor/${novelId}?chapterId=${node.chapterId}`);
+                    else if (node.refKind === "material" && node.refId) router.push(`/editor/${novelId}?materialId=${node.refId}`);
                     else if (!isVolume) setEditingId(node.id);
                   }}
                 >
                   <div className="flex items-center gap-1.5 text-[10.5px] text-ink-4">
                     {isVolume ? <Folder className="size-3" /> : isChapter ? <FileText className="size-3" /> : isGroup ? <Layers className="size-3" /> : <Boxes className="size-3" />}
                     <span className="truncate">{kindLabel}</span>
-                    {children > 0 && !isBlock ? <span className="ml-auto">{tr("{count} 个内容", { count: children })}</span> : null}
+                    {isChapter && materialCount > 0 ? <span className="ml-auto">{tr("{count} 篇素材", { count: materialCount })}</span> : children > 0 && !isBlock ? <span className="ml-auto">{tr("{count} 个内容", { count: children })}</span> : null}
                     {isChapter ? (
                       <button
                         type="button"
@@ -932,6 +1085,7 @@ export function CanvasWorkbench({ novelId }: { novelId: string }) {
                     )}
                   </div>
                   <div className="mt-1 truncate text-[13px] font-medium text-ink">{node.title || tr("未命名")}</div>
+                  {parentChapter ? <div className="mt-0.5 truncate text-[10.5px] text-ink-4">{tr("所属章节：{title}", { title: parentChapter.title || tr("未命名章节") })}</div> : null}
                   {node.body ? <div className="mt-0.5 line-clamp-2 text-[11.5px] leading-4 text-ink-3">{node.body}</div> : null}
                   <div className="mt-1.5 flex items-center gap-1">
                     {node.tags.slice(0, 3).map((tag) => (
@@ -1047,6 +1201,27 @@ export function CanvasWorkbench({ novelId }: { novelId: string }) {
               }}
               onBlur={() => void patchNode(editing.id, { body: editing.body })}
             />
+            <div className="rounded-md border border-dashed border-line bg-surface-2/30 p-2.5">
+              <div className="flex items-center gap-1.5 text-[12.5px] font-medium text-ink-2">
+                <Sparkles className="size-3.5 text-accent" aria-hidden />
+                {tr("AI 辅助")}
+                <span className="font-normal text-[11px] text-ink-4">{tr("续写或润色这条素材，结果直接写回素材")}</span>
+              </div>
+              <Input
+                className="mt-2"
+                value={aiInstruction}
+                onChange={(event) => setAiInstruction(event.target.value)}
+                placeholder={tr("润色方向（可选），例如：更克制，少形容词，多写动作")}
+              />
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button size="sm" variant="secondary" loading={aiBusy === "continue"} disabled={Boolean(aiBusy) || !editing.body.trim()} onClick={() => void continueMaterial()}>
+                  {tr("AI 续写")}
+                </Button>
+                <Button size="sm" variant="secondary" loading={aiBusy === "polish"} disabled={Boolean(aiBusy) || !editing.body.trim()} onClick={() => void polishMaterial()}>
+                  {tr("AI 润色")}
+                </Button>
+              </div>
+            </div>
             <div className="space-y-1.5">
               <p className="text-[12.5px] font-medium text-ink-2">{tr("颜色")}</p>
               <div className="flex items-center gap-2">

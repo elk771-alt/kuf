@@ -21,14 +21,18 @@ export interface NovelMeta {
   lastChapterId: string | null;
 }
 
-export type SortKey = "recent" | "created" | "words" | "title";
+export type SortKey = "custom" | "recent" | "created" | "words" | "title";
 
 export const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+  { value: "custom", label: "自定义顺序" },
   { value: "recent", label: "最近更新" },
   { value: "created", label: "创建时间" },
   { value: "words", label: "总字数" },
   { value: "title", label: "书名" },
 ];
+
+/** 拖拽落点：放在目标卡片之前还是之后。 */
+export type DropSide = "before" | "after";
 
 export const GENRE_ALL = "all";
 

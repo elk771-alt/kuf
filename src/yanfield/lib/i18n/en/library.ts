@@ -41,6 +41,7 @@ export const library: Record<string, TranslateValue> = {
   "书架是空的。新建一本，从第一段开始写。": "Your shelf is empty. Start a book and write the first paragraph.",
   "写一本自己的书，或者先创建示例《故事》节选，看看长篇在起笔里长什么样。": "Start a book of your own, or create the Story excerpt to see what a long-form project looks like in Clio.",
   "新建作品": "New book",
+  "点击空白处新建作品": "Click empty space to start a book",
   "创建示例作品": "Create a sample book",
   "没有匹配的作品": "No matching books",
   "换个关键词，或者清空筛选条件。": "Try a different keyword, or clear the filters.",
@@ -58,10 +59,13 @@ export const library: Record<string, TranslateValue> = {
   "全部类型": "All genres",
   "排序方式": "Sort by",
   "共 {count} 部": { one: "{count} book", other: "{count} books" },
+  "自定义顺序": "Custom order",
   "最近更新": "Last updated",
   "创建时间": "Date created",
   "总字数": "Word count",
   "书名": "Title",
+  "排序已保存": "Order saved",
+  "排序保存失败": "Couldn't save the order",
 
   // 卡片
   "{count} 卷": { one: "{count} volume", other: "{count} volumes" },
@@ -71,6 +75,8 @@ export const library: Record<string, TranslateValue> = {
   "最近一章": "Latest chapter",
   "编辑信息": "Edit details",
   "作品概览": "Book overview",
+  "打开作品文件夹": "Open book folder",
+  "打开作品文件夹失败": "Couldn't open the book folder",
   "导出 Markdown": "Export Markdown",
   "还没有简介，点开写两句梗概吧。": "No summary yet. Open it and add a few lines.",
 

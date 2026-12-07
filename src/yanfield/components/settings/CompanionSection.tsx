@@ -221,7 +221,7 @@ export function CompanionSection() {
       </Card>
 
       <p className="text-[12px] leading-5 text-ink-3">
-        {tr("这些设置只保存在本机。要带大纲、角色或素材写一整段，请用写作台顶栏的「起草」。")}
+        {tr("这些设置只保存在本机。要带大纲、角色或素材写一整段，请到素材池用「起草一篇素材」。")}
       </p>
     </div>
   );

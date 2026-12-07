@@ -6,16 +6,33 @@ import StarterKit from "@tiptap/starter-kit";
 import { BlockIds } from "@/components/editor/block-ids";
 import { GhostText, currentGhost } from "@/components/editor/ghost-text";
 import { useCompanionSettings } from "@/lib/ui/companion-store";
-import { apiPost, requestCompletion } from "@/lib/client/api";
+import { apiDelete, apiGet, apiPatch, apiPost, notifyDataChanged, requestCompletion, useApi, useDataChanged } from "@/lib/client/api";
 import Placeholder from "@tiptap/extension-placeholder";
 import CharacterCount from "@tiptap/extension-character-count";
 import Highlight from "@tiptap/extension-highlight";
-import { AlertTriangle, MessagesSquare, Minimize2, X } from "lucide-react";
-import { IconButton, Sheet, Skeleton, Tooltip, useToast } from "@/components/ui/kit";
+import {
+  AlertTriangle,
+  ClipboardPaste,
+  Copy,
+  TextSelect,
+  MessagesSquare,
+  Minimize2,
+  Redo2,
+  Scissors,
+  Sparkles,
+  Undo2,
+  X,
+} from "lucide-react";
+import { ContextMenu, IconButton, Sheet, Skeleton, Tooltip, useToast, type DropdownItem } from "@/components/ui/kit";
+import { setCompanionStatus } from "@/lib/ui/companion-status-store";
+import { handToAssistant } from "@/lib/editor/hand-off";
+import { PolishDialog } from "@/components/ai/PolishDialog";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { cn, countWords, formatDateTime, formatWords } from "@/lib/ui/cn";
 import { useT } from "@/lib/i18n";
 import { useLocalStorageState } from "@/lib/ui/hooks";
-import type { ChapterStatus } from "@/lib/types";
+import type { ChapterStatus, Material } from "@/lib/types";
 import { emitSelection } from "@/lib/editor/events";
 import type { SaveState, SelectionInfo } from "@/lib/editor/types";
 import { SaveIndicator } from "./SaveIndicator";
@@ -31,6 +48,9 @@ import type { ReviewTarget } from "@/lib/editor/agent-review";
 import { AgentReview } from "./AgentReview";
 import type { AgentRun } from "@/lib/ai/agent/types";
 import { EditorStatusBar } from "./EditorStatusBar";
+import { ChapterMaterials } from "./ChapterMaterials";
+import { MaterialBlock } from "./extensions/MaterialBlock";
+import type { GraphNode, GraphPayload } from "@/lib/db/graph";
 
 export interface ChapterEditorPosition {
   head: number;
@@ -44,6 +64,9 @@ interface EditorCanvasProps {
   /** 初始正文 HTML（切章时同步进编辑器） */
   initialContent: string;
   title: string;
+  /** 标题输入框占位与无障碍名称（素材页与章节页共用本组件） */
+  titlePlaceholder?: string;
+  titleAriaLabel?: string;
   chapterNumber?: number;
   status: ChapterStatus;
   wordCount: number;
@@ -67,12 +90,16 @@ interface EditorCanvasProps {
   showStatusBar: boolean;
   /** 是否显示正文内的 AI 提示标注（预留） */
   showInlineHints: boolean;
+  /** 素材页等没有章节 AI 的场景关闭选区/右键里的 AI 入口 */
+  aiEnabled?: boolean;
   onTitleChange: (title: string) => void;
   onContentChange: (html: string, wordCount: number) => void;
   onStatusChange: (status: ChapterStatus) => void;
   onEditorReady: (editor: Editor | null, chapterId: string | null) => void;
   onSelectionChange: (selection: SelectionInfo) => void;
   onAskAi: () => void;
+  /** 素材页等场景：接管右键「AI 润色」，由上层决定把结果写回哪里 */
+  onAiPolish?: (selection: SelectionInfo) => void;
   onExitImmersive: () => void;
   onSave: () => void;
   /** 行内伴写：停笔后自动贴出浅灰续写 */
@@ -141,6 +168,15 @@ function findFocusBlockDom(editor: Editor): HTMLElement | null {
  * - 底部状态条（字数 / 保存状态 / 更新时间）
  * - 选区浮动工具条 + 选区广播给 AI 面板
  */
+/** 把素材的纯文本转成安全的段落 HTML，供插入正文。 */
+export function plainTextToHtml(text: string): string {
+  const escape = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return text
+    .split(/\n{2,}/)
+    .map((block) => `<p>${escape(block).replace(/\n/g, "<br>")}</p>`)
+    .join("");
+}
+
 export function EditorCanvas(props: EditorCanvasProps) {
   const {
     novelId,
@@ -148,6 +184,8 @@ export function EditorCanvas(props: EditorCanvasProps) {
     chapterPositions,
     initialContent,
     title,
+    titlePlaceholder,
+    titleAriaLabel,
     chapterNumber,
     status,
     wordCount,
@@ -166,12 +204,14 @@ export function EditorCanvas(props: EditorCanvasProps) {
     maxContentWidth,
     showStatusBar,
     showInlineHints,
+    aiEnabled = true,
     onTitleChange,
     onContentChange,
     onStatusChange,
     onEditorReady,
     onSelectionChange,
     onAskAi,
+    onAiPolish,
     onExitImmersive,
     onSave,
     companion = false,
@@ -182,6 +222,7 @@ export function EditorCanvas(props: EditorCanvasProps) {
   } = props;
 
   const tr = useT();
+  const router = useRouter();
 
   const pendingReview = Boolean(review?.run.changes.some(c => c.id === review.changeId && c.state === "pending"));
 
@@ -210,6 +251,7 @@ export function EditorCanvas(props: EditorCanvasProps) {
   const extensions = React.useMemo(
     () => [
       StarterKit.configure({ heading: { levels: [1, 2, 3] } }),
+      MaterialBlock,
       Placeholder.configure({ placeholder: tr("在这里落笔……写成段落，别写成 PPT。") }),
       Highlight.configure({ multicolor: false }),
       FindHighlight,
@@ -266,6 +308,230 @@ export function EditorCanvas(props: EditorCanvasProps) {
   const companionSettings = useCompanionSettings();
   const { toast } = useToast();
 
+  /* ---------------- 右键菜单 ---------------- */
+  const [menuPoint, setMenuPoint] = React.useState<{ x: number; y: number } | null>(null);
+  const [menuSelection, setMenuSelection] = React.useState("");
+  const [polishOpen, setPolishOpen] = React.useState(false);
+
+  /* ---------------- 本章素材（画布连线接入） ---------------- */
+  const graphApi = useApi<GraphPayload>(`/api/novels/${novelId}/graph`);
+  useDataChanged(() => void graphApi.refresh(), ["graph"]);
+  const [materialBusy, setMaterialBusy] = React.useState<string | null>(null);
+
+  const chapterGraphNode = React.useMemo(
+    () => (graphApi.data?.nodes ?? []).find((node) => node.kind === "chapter" && node.refId === chapterId) ?? null,
+    [graphApi.data, chapterId],
+  );
+  const materialChain = React.useMemo<GraphNode[]>(() => {
+    const nodes = graphApi.data?.nodes ?? [];
+    const edges = graphApi.data?.edges ?? [];
+    if (!chapterGraphNode) return [];
+    const byId = new Map(nodes.map((node) => [node.id, node]));
+    const incoming = new Map<string, string>();
+    for (const edge of edges) {
+      if (edge.kind === "order") incoming.set(edge.to, edge.from);
+    }
+    const chain: GraphNode[] = [];
+    const seen = new Set<string>();
+    let cursor = incoming.get(chapterGraphNode.id);
+    while (cursor && !seen.has(cursor)) {
+      seen.add(cursor);
+      const node = byId.get(cursor);
+      if (!node) break;
+      if (node.kind === "fragment" || node.kind === "note") chain.push(node);
+      cursor = incoming.get(node.id);
+    }
+    return chain.reverse();
+  }, [graphApi.data, chapterGraphNode]);
+
+  /** 以当前可见顺序重写「素材链 → 本章」的顺序线，其他连线不动。 */
+  const rewireMaterialChain = React.useCallback(
+    async (kept: GraphNode[]) => {
+      if (!chapterGraphNode) return;
+      const ids = new Set([...materialChain.map((item) => item.id), ...kept.map((item) => item.id), chapterGraphNode.id]);
+      for (const edge of graphApi.data?.edges ?? []) {
+        if (edge.kind !== "order" || !ids.has(edge.from) || !ids.has(edge.to)) continue;
+        await apiDelete(`/api/nodes/edges/${edge.id}`);
+      }
+      for (let index = 0; index < kept.length; index += 1) {
+        const to = index + 1 < kept.length ? kept[index + 1].id : chapterGraphNode.id;
+        await apiPost("/api/nodes/edges", { novelId, from: kept[index].id, to, kind: "order" });
+      }
+      await graphApi.refresh();
+      notifyDataChanged("graph");
+    },
+    [chapterGraphNode, graphApi, materialChain, novelId],
+  );
+
+  // 以正文里的素材块为准自愈旧数据：早期版本可能把章节→素材的方向画反，或插入时删掉了连线。
+  const healedOrderRef = React.useRef<string>("");
+  React.useEffect(() => {
+    if (!editor || !chapterGraphNode) return;
+    const ids: string[] = [];
+    editor.state.doc.descendants((node) => {
+      if (node.type.name === "materialBlock") ids.push(String(node.attrs.materialId ?? ""));
+    });
+    if (ids.length === 0) return;
+    const key = ids.join(",");
+    if (healedOrderRef.current === key) return;
+    const nodes = graphApi.data?.nodes ?? [];
+    const byMaterial = new Map(nodes.filter((node) => node.refKind === "material").map((node) => [node.refId ?? "", node]));
+    const ordered = ids.map((id) => byMaterial.get(id)).filter((node): node is GraphNode => Boolean(node));
+    if (ordered.length === 0) return;
+    const current = materialChain.map((item) => item.refId ?? item.id);
+    const same = ids.every((id, index) => current[index] === id);
+    healedOrderRef.current = key;
+    if (same) return;
+    const rest = materialChain.filter((item) => !ids.includes(item.refId ?? item.id));
+    void rewireMaterialChain([...ordered, ...rest]).catch(() => {
+      healedOrderRef.current = "";
+    });
+  }, [editor, chapterGraphNode, graphApi.data, materialChain, rewireMaterialChain]);
+
+  // 素材块在正文里换序后，按新的先后重连画布；没写进正文的素材保留在链尾。
+  React.useEffect(() => {
+    const handler = (event: Event) => {
+      const ids = (event as CustomEvent<{ ids?: string[] }>).detail?.ids ?? [];
+      if (ids.length === 0) return;
+      const byMaterial = new Map(materialChain.map((item) => [item.refId ?? item.id, item]));
+      const ordered = ids.map((id) => byMaterial.get(id)).filter((node): node is GraphNode => Boolean(node));
+      const rest = materialChain.filter((item) => !ids.includes(item.refId ?? item.id));
+      if (ordered.length === 0) return;
+      void rewireMaterialChain([...ordered, ...rest]);
+    };
+    window.addEventListener("clio:material-order", handler);
+    return () => window.removeEventListener("clio:material-order", handler);
+  }, [materialChain, rewireMaterialChain]);
+
+  const moveMaterial = React.useCallback(
+    async (id: string, direction: -1 | 1) => {
+      const pending = materialChain.filter((item) => item.status !== "used");
+      const pendingIndex = pending.findIndex((item) => item.id === id);
+      const neighbor = pending[pendingIndex + direction];
+      if (pendingIndex < 0 || !neighbor) return;
+      const next = [...materialChain];
+      const index = next.findIndex((item) => item.id === id);
+      const nextIndex = next.findIndex((item) => item.id === neighbor.id);
+      [next[index], next[nextIndex]] = [next[nextIndex], next[index]];
+      setMaterialBusy(id);
+      try {
+        await rewireMaterialChain(next);
+      } catch (error) {
+        toast({ title: tr("调整顺序失败"), description: error instanceof Error ? error.message : undefined, tone: "error" });
+      } finally {
+        setMaterialBusy(null);
+      }
+    },
+    [materialChain, rewireMaterialChain, toast, tr],
+  );
+
+  const insertMaterial = React.useCallback(
+    async (id: string) => {
+      if (!editor) return;
+      const item = materialChain.find((material) => material.id === id);
+      if (!item) return;
+      setMaterialBusy(id);
+      try {
+        let section: string;
+        if (item.refKind === "material" && item.refId) {
+          const material = await apiGet<Material>(`/api/materials/${item.refId}`);
+          const title = material.title.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+          section = `<section data-material-id="${material.id}" data-material-title="${title}">${material.content || "<p></p>"}</section>`;
+        } else {
+          section = plainTextToHtml((item.body ?? "").trim());
+        }
+        editor.chain().focus("end").insertContent(section).run();
+        await apiPatch(`/api/nodes/${id}`, { status: "used" });
+        const ids: string[] = [];
+        editor.state.doc.descendants((node) => {
+          if (node.type.name === "materialBlock") ids.push(String(node.attrs.materialId ?? ""));
+        });
+        window.dispatchEvent(new CustomEvent("clio:material-order", { detail: { ids } }));
+        toast({ title: tr("素材已写入正文，之后会与素材池同步"), tone: "success" });
+      } catch (error) {
+        toast({ title: tr("写入正文失败"), description: error instanceof Error ? error.message : undefined, tone: "error" });
+      } finally {
+        setMaterialBusy(null);
+      }
+    },
+    [editor, materialChain, rewireMaterialChain, toast, tr],
+  );
+
+  const detachMaterial = React.useCallback(
+    async (id: string) => {
+      const item = materialChain.find((material) => material.id === id);
+      setMaterialBusy(id);
+      try {
+        if (editor && item?.refKind === "material" && item.refId) {
+          const ranges: { from: number; to: number }[] = [];
+          editor.state.doc.descendants((node, pos) => {
+            if (node.type.name === "materialBlock" && node.attrs.materialId === item.refId) {
+              ranges.push({ from: pos, to: pos + node.nodeSize });
+            }
+          });
+          for (const range of ranges.reverse()) editor.chain().deleteRange(range).run();
+        }
+        const ids: string[] = [];
+        editor?.state.doc.descendants((node) => {
+          if (node.type.name === "materialBlock") ids.push(String(node.attrs.materialId ?? ""));
+        });
+        window.dispatchEvent(new CustomEvent("clio:material-order", { detail: { ids } }));
+        toast({ title: tr("已从本章移除，素材本身保留在素材池") });
+      } catch (error) {
+        toast({ title: tr("移除失败"), description: error instanceof Error ? error.message : undefined, tone: "error" });
+      } finally {
+        setMaterialBusy(null);
+      }
+    },
+    [editor, materialChain, rewireMaterialChain, toast, tr],
+  );
+
+  const openMaterial = React.useCallback(
+    async (id: string) => {
+      const item = materialChain.find((material) => material.id === id);
+      if (!item?.refId) return;
+      onSave();
+      await new Promise((resolve) => window.setTimeout(resolve, 120));
+      router.push(`/editor/${novelId}?materialId=${item.refId}${chapterId ? `&chapterId=${chapterId}` : ""}`);
+    },
+    [chapterId, materialChain, novelId, onSave, router],
+  );
+
+  const openContextMenu = React.useCallback(
+    (event: React.MouseEvent) => {
+      if (!editor) return;
+      event.preventDefault();
+      setMenuSelection(readSelection(editor).text);
+      setMenuPoint({ x: event.clientX, y: event.clientY });
+    },
+    [editor],
+  );
+  const closeContextMenu = React.useCallback(() => setMenuPoint(null), []);
+
+  const copyToClipboard = React.useCallback(async (text: string): Promise<boolean> => {
+    if (!text) return false;
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      /* 剪贴板权限被拒时退回 execCommand */
+    }
+    try {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      const copied = document.execCommand("copy");
+      area.remove();
+      return copied;
+    } catch {
+      return false;
+    }
+  }, []);
+
   const saveSelectionAsFragment = React.useCallback(async () => {
     const text = selection.text.trim();
     if (!text) return;
@@ -279,9 +545,9 @@ export function EditorCanvas(props: EditorCanvasProps) {
 
   const companionErrorShown = React.useRef(false);
   const [companionError, setCompanionError] = React.useState<string | null>(null);
+  const [companionRetry, setCompanionRetry] = React.useState(0);
   /** 模型状态提示：加载中 / 已就绪（显示几秒后自动收起） */
   const [companionState, setCompanionState] = React.useState<{ phase: "loading" | "ready"; model?: string } | null>(null);
-  const companionStateTimer = React.useRef<number | undefined>(undefined);
 
   React.useEffect(() => {
     if (companionState?.phase !== "ready") return;
@@ -294,6 +560,8 @@ export function EditorCanvas(props: EditorCanvasProps) {
     if (!companion) {
       editor.commands.clearGhost();
       setCompanionError(null);
+      setCompanionState(null);
+      setCompanionStatus({ phase: "off" });
       // 开关关着时不做任何请求，但留一条日志，排查「没反应」时能立刻看出是关掉了。
       void apiPost("/api/diagnostics/log", {
         level: "info",
@@ -302,6 +570,7 @@ export function EditorCanvas(props: EditorCanvasProps) {
       }).catch(() => undefined);
       return;
     }
+    setCompanionStatus({ phase: "waiting" });
     let disposed = false;
     let inFlight: AbortController | null = null;
     let lastEditAt = Date.now();
@@ -322,10 +591,8 @@ export function EditorCanvas(props: EditorCanvasProps) {
       if (tail.trim().length < 12) return;
 
       inFlight = new AbortController();
-      window.clearTimeout(companionStateTimer.current);
-      companionStateTimer.current = window.setTimeout(() => {
-        if (!disposed && !editor.isDestroyed) setCompanionState({ phase: "loading" });
-      }, 700);
+      setCompanionState({ phase: "loading" });
+      setCompanionStatus({ phase: "loading" });
       try {
         const result = await requestCompletion(
           {
@@ -338,7 +605,6 @@ export function EditorCanvas(props: EditorCanvasProps) {
           },
           inFlight.signal,
         );
-        window.clearTimeout(companionStateTimer.current);
         if (disposed || editor.isDestroyed) return;
         if (result.text) {
           const current = editor.state.selection;
@@ -349,6 +615,7 @@ export function EditorCanvas(props: EditorCanvasProps) {
         setCompanionError(null);
         companionErrorShown.current = false;
         setCompanionState({ phase: "ready", model: result.model || result.provider });
+        setCompanionStatus({ phase: "ready", model: result.model || result.provider });
         const readyKey = `clio:companion-ready:${result.model || result.provider}`;
         try {
           if (!window.sessionStorage.getItem(readyKey)) {
@@ -359,7 +626,6 @@ export function EditorCanvas(props: EditorCanvasProps) {
           /* sessionStorage 不可用时忽略 */
         }
       } catch (error) {
-        window.clearTimeout(companionStateTimer.current);
         if (disposed || inFlight?.signal.aborted) return;
         // 出错后歇 15 秒再试，避免每 1.5 秒重复请求同一个坏配置。
         retryAfter = Date.now() + 15000;
@@ -367,6 +633,7 @@ export function EditorCanvas(props: EditorCanvasProps) {
         companionErrorShown.current = true;
         const message = error instanceof Error && error.message ? error.message : tr("未知错误");
         setCompanionError(message);
+        setCompanionStatus({ phase: "error", message, action: "settings" });
         console.error("[clio] companion failed", error);
         void apiPost("/api/diagnostics/log", {
           level: "error",
@@ -389,11 +656,10 @@ export function EditorCanvas(props: EditorCanvasProps) {
     const timer = window.setInterval(() => void tick(), 400);
     return () => {
       disposed = true;
-      window.clearTimeout(companionStateTimer.current);
       window.clearInterval(timer);
       editor.off("update", onEdit);
     };
-  }, [editor, companion, chapterId, novelId, companionSettings, tr]);
+  }, [editor, companion, chapterId, novelId, companionSettings, tr, companionRetry]);
 
   // EditorWorkbench mounts a fresh editor per chapter so history cannot cross chapters.
   React.useLayoutEffect(() => {
@@ -505,6 +771,140 @@ export function EditorCanvas(props: EditorCanvasProps) {
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [findOpen, editor]);
 
+  // 撤销 / 重做：在编辑器内显式接管，避免被外层快捷键或浏览器吞掉。
+  React.useEffect(() => {
+    if (!editor) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.isComposing || event.altKey) return;
+      if (!(event.metaKey || event.ctrlKey)) return;
+      const target = event.target as Node | null;
+      if (!target || !editor.view.dom.contains(target)) return;
+      const key = event.key.toLowerCase();
+      if (key === "z") {
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.shiftKey) editor.commands.redo();
+        else editor.commands.undo();
+      } else if (key === "y") {
+        event.preventDefault();
+        event.stopPropagation();
+        editor.commands.redo();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [editor]);
+
+  const modKey = React.useMemo(
+    () => (typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.platform) ? "⌘" : "Ctrl+"),
+    [],
+  );
+
+  const retryCompanion = React.useCallback(() => {
+    companionErrorShown.current = false;
+    setCompanionError(null);
+    setCompanionStatus({ phase: "waiting" });
+    setCompanionRetry((value) => value + 1);
+  }, []);
+
+  const describeCompanionError = React.useCallback(
+    (message: string): string => {
+      if (/还没有可用的 AI 模型|还没有配置模型|未配置模型|未填写模型/.test(message)) return tr("模型未配置");
+      if (/鉴权|API Key|401|403/i.test(message)) return tr("模型鉴权失败");
+      if (/超时|timeout|timed out|ETIMEDOUT/i.test(message)) return tr("模型响应超时");
+      if (/连接|连不上|network|fetch|ECONN|ENOTFOUND|暂时不可用|502|503/i.test(message)) return tr("模型连接失败");
+      return tr("伴写没有接上");
+    },
+    [tr],
+  );
+
+  const menuItems = React.useMemo<DropdownItem[]>(() => {
+    if (!editor) return [];
+    const text = menuSelection.trim();
+    const insert = (value: string) => editor.chain().focus().insertContent(value).run();
+    return [
+      {
+        label: tr("剪切"),
+        icon: <Scissors className="size-3.5" />,
+        hint: `${modKey}X`,
+        disabled: !text,
+        onSelect: () => {
+          void copyToClipboard(text).then((copied) => {
+            if (copied) editor.chain().focus().deleteSelection().run();
+          });
+        },
+      },
+      {
+        label: tr("复制"),
+        icon: <Copy className="size-3.5" />,
+        hint: `${modKey}C`,
+        disabled: !text,
+        onSelect: () => {
+          void copyToClipboard(text);
+        },
+      },
+      {
+        label: tr("粘贴"),
+        icon: <ClipboardPaste className="size-3.5" />,
+        hint: `${modKey}V`,
+        onSelect: () => {
+          void (async () => {
+            try {
+              const value = (await navigator.clipboard?.readText()) ?? "";
+              if (!value) {
+                toast({ title: tr("剪贴板里没有可粘贴的文字"), tone: "error" });
+                return;
+              }
+              insert(value);
+            } catch {
+              toast({
+                title: tr("无法读取剪贴板"),
+                description: tr("浏览器不允许读取剪贴板，请按 Ctrl/Cmd+V 粘贴。"),
+                tone: "error",
+              });
+            }
+          })();
+        },
+      },
+      {
+        label: tr("全选"),
+        icon: <TextSelect className="size-3.5" />,
+        hint: `${modKey}A`,
+        onSelect: () => editor.chain().focus().selectAll().run(),
+      },
+      { separator: true },
+      {
+        label: tr("撤销"),
+        icon: <Undo2 className="size-3.5" />,
+        hint: `${modKey}Z`,
+        disabled: !editor.can().undo(),
+        onSelect: () => editor.chain().focus().undo().run(),
+      },
+      {
+        label: tr("重做"),
+        icon: <Redo2 className="size-3.5" />,
+        hint: `${modKey}⇧Z`,
+        disabled: !editor.can().redo(),
+        onSelect: () => editor.chain().focus().redo().run(),
+      },
+      ...(aiEnabled
+        ? [
+            { separator: true } as const,
+            {
+              label: tr("AI 润色"),
+              icon: <Sparkles className="size-3.5" />,
+              disabled: !text,
+              onSelect: () => {
+                if (!text) return;
+                if (onAiPolish) onAiPolish(readSelection(editor));
+                else setPolishOpen(true);
+              },
+            },
+          ]
+        : []),
+    ];
+  }, [aiEnabled, editor, onAiPolish, menuSelection, modKey, tr, copyToClipboard, toast, chapterId, menuPoint]);
+
   // 排版设置全部走 CSS 变量 + 内联样式：设置页改动即时生效，无需重挂编辑器
   const styleVars = {
     "--prose-size": `${fontSize}px`,
@@ -574,8 +974,8 @@ export function EditorCanvas(props: EditorCanvasProps) {
             <input
               value={title}
               onChange={(event) => onTitleChange(event.target.value)}
-              placeholder={tr("未命名章节")}
-              aria-label={tr("章节标题")}
+              placeholder={titlePlaceholder ?? tr("未命名章节")}
+              aria-label={titleAriaLabel ?? tr("章节标题")}
               className={cn(
                 "min-w-0 flex-1 border-0 bg-transparent font-serif text-[26px] font-semibold leading-tight tracking-wide text-ink sm:text-[30px]",
                 "outline-none placeholder:text-ink-4",
@@ -600,6 +1000,17 @@ export function EditorCanvas(props: EditorCanvasProps) {
             </div>
           )}
 
+          {!immersive ? (
+            <ChapterMaterials
+              items={materialChain.filter((item) => item.status !== "used")}
+              busyId={materialBusy}
+              onMove={(id, direction) => void moveMaterial(id, direction)}
+              onInsert={(id) => void insertMaterial(id)}
+              onDetach={(id) => void detachMaterial(id)}
+              onOpen={(id) => void openMaterial(id)}
+            />
+          ) : null}
+
           {/* AI 任务收进格式工具栏的一个下拉入口。 */}
           {!immersive ? <FormatToolbar editor={editor} className="sticky top-0 z-20 mb-6 border-b border-line/70 bg-paper py-2">{aiBar}</FormatToolbar> : null}
           </> : null}
@@ -607,7 +1018,7 @@ export function EditorCanvas(props: EditorCanvasProps) {
           {editor ? (
             <>
               {review && pendingReview?<AgentReview key={`${review.run.id}:${review.changeId}`} run={review.run} changeId={review.changeId} onTarget={onReviewTarget} onClose={onCloseReview||(()=>{})}/>:null}
-              <div className={pendingReview?"hidden":""}><EditorContent editor={editor} /></div>
+              <div className={pendingReview?"hidden":""} onContextMenu={openContextMenu}><EditorContent editor={editor} /></div>
               <Sheet open={Boolean(review && !pendingReview)} onClose={onCloseReview || (()=>{})} title={tr("历史改动对比")} width={760}>
                 {review && !pendingReview?<div className="p-5"><AgentReview key={`${review.run.id}:${review.changeId}`} run={review.run} changeId={review.changeId} onClose={onCloseReview||(()=>{})}/></div>:null}
               </Sheet>
@@ -627,17 +1038,32 @@ export function EditorCanvas(props: EditorCanvasProps) {
         <div className="flex items-start gap-2 border-t border-line bg-surface-2 px-4 py-2 text-[12px]">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-danger" />
           <div className="min-w-0 flex-1">
-            <div className="font-medium text-ink">{tr("伴写没有接上")}</div>
+            <div className="font-medium text-ink">{describeCompanionError(companionError)}</div>
             <div className="break-words text-ink-3">{companionError}</div>
           </div>
-          <button
-            type="button"
-            onClick={() => setCompanionError(null)}
-            className="shrink-0 rounded p-0.5 text-ink-3 hover:text-ink"
-            aria-label={tr("关闭")}
-          >
-            <X className="size-3.5" />
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={retryCompanion}
+              className="rounded border border-line px-2 py-0.5 text-[11.5px] text-ink-2 transition-colors hover:bg-surface"
+            >
+              {tr("重试")}
+            </button>
+            <Link
+              href="/settings"
+              className="rounded border border-line px-2 py-0.5 text-[11.5px] text-accent transition-colors hover:bg-accent-soft"
+            >
+              {tr("模型设置")}
+            </Link>
+            <button
+              type="button"
+              onClick={() => setCompanionError(null)}
+              className="rounded p-0.5 text-ink-3 hover:text-ink"
+              aria-label={tr("关闭")}
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
         </div>
       ) : null}
 
@@ -655,7 +1081,7 @@ export function EditorCanvas(props: EditorCanvasProps) {
             <span className={cn("size-1.5 rounded-full", companionState.phase === "ready" ? "bg-accent" : "animate-pulse bg-ink-4")} aria-hidden />
             {companionState.phase === "ready"
               ? tr("伴写已就绪：{model}", { model: companionState.model ?? "" })
-              : tr("模型准备中…")}
+              : tr("模型准备中…（首次加载可能要几秒）")}
           </span>
         </div>
       ) : null}
@@ -692,7 +1118,11 @@ export function EditorCanvas(props: EditorCanvasProps) {
         />
       ) : null}
 
-      <SelectionToolbar editor={editor} selection={selection} onAskAi={onAskAi} onSaveFragment={saveSelectionAsFragment} />
+      <SelectionToolbar editor={editor} selection={selection} onAskAi={onAskAi} showAi={aiEnabled} onSaveFragment={saveSelectionAsFragment} />
+      <ContextMenu point={menuPoint} items={menuItems} width={220} onClose={closeContextMenu} />
+      {aiEnabled && !onAiPolish ? (
+        <PolishDialog open={polishOpen} selection={menuSelection} chapterId={chapterId} onClose={() => setPolishOpen(false)} />
+      ) : null}
     </div>
   );
 }

@@ -56,11 +56,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          args=(--repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes)
-          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
-            args+=(--prerelease)
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dsh-clio.tgz --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            args=(--repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes)
+            if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+              args+=(--prerelease)
+            fi
+            gh release create "$GITHUB_REF_NAME" dsh-clio.tgz "${args[@]}"
           fi
-          gh release create "$GITHUB_REF_NAME" dsh-clio.tgz "${args[@]}"
 
   npm:
     needs: release

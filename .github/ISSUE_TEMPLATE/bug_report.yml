@@ -62,7 +62,7 @@ body:
       options:
         - DSH Desktop app (DeepSeek Harness)
         - DSH Web (`dsh web`)
-        - yanfield-dev profile (local source link)
+        - clio 开发环境（本地源码链接）
         - Not sure
     validations:
       required: true

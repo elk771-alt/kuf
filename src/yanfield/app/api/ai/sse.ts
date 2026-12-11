@@ -8,17 +8,17 @@ export function hasActiveAiStreams(): boolean {
 }
 
 /**
- * 把 AiStreamEvent 异步生成器包装成 SSE Response。
+ * 把事件异步生成器包装成 SSE Response（默认 AiStreamEvent，素材检索用同一套协议）。
  * 客户端断开会 abort 生成器，从而取消上游模型请求。
  */
-export function sseResponse(run: (signal: AbortSignal) => AsyncGenerator<AiStreamEvent>): Response {
+export function sseResponse<T = AiStreamEvent>(run: (signal: AbortSignal) => AsyncGenerator<T>): Response {
   const encoder = new TextEncoder();
   const controllerRef = new AbortController();
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       activeStreams++;
-      const send = (event: AiStreamEvent) => {
+      const send = (event: T) => {
         controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
       };
       try {
@@ -26,7 +26,7 @@ export function sseResponse(run: (signal: AbortSignal) => AsyncGenerator<AiStrea
       } catch (error) {
         const message = error instanceof Error ? error.message : "生成失败";
         clioLog("error", "ai-stream", message);
-        send({ type: "error", message, code: "server" });
+        send({ type: "error", message, code: "server" } as T);
       } finally {
         activeStreams--;
         try {

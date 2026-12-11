@@ -1074,6 +1074,54 @@ export interface Material {
   tags: string;
   color: string;
   wordCount: number;
+  sourceUrl: string;
   createdAt: string;
   updatedAt: string;
 }
+
+/** 一次全网素材检索。 */
+/** 检索选中的内容类目：文字 / 新闻 / 学术 / 视频。 */
+export type MaterialCategory = "article" | "news" | "academic" | "video";
+
+export interface MaterialSearch {
+  id: string;
+  novelId: string;
+  query: string;
+  categories: MaterialCategory[];
+  status: "running" | "done" | "stopped" | "error";
+  summary: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** 一条检索候选。title_original 保留英文原文，title 是给人看的中文（或原文）。 */
+export interface MaterialSearchItem {
+  id: string;
+  searchId: string;
+  novelId: string;
+  title: string;
+  titleOriginal: string;
+  url: string;
+  site: string;
+  snippet: string;
+  content: string;
+  publishedAt: string;
+  lang: string;
+  paywalled: boolean;
+  status: "candidate" | "saved" | "dismissed";
+  materialId: string;
+  createdAt: string;
+}
+
+export interface MaterialSearchDetail extends MaterialSearch {
+  items: MaterialSearchItem[];
+}
+
+/** 检索流式事件（与 SSE 一一对应）。 */
+export type MaterialSearchEvent =
+  | { type: "status"; text: string }
+  | { type: "query"; text: string }
+  | { type: "item"; item: MaterialSearchItem }
+  | { type: "done"; searchId: string; summary: string; saved?: number }
+  | { type: "error"; message: string };
+

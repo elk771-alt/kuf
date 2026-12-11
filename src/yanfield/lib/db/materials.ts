@@ -1,6 +1,6 @@
 import { countWords, stripHtml, uid } from "../ui/cn";
 import { all, get, nowIso, run } from "./index";
-import { ensureStructureNodes } from "./graph";
+import { createNode, ensureStructureNodes, getGraph } from "./graph";
 
 /** 素材文档：画布节点与素材池都指向同一条记录，正文是唯一源。 */
 export interface Material {
@@ -12,6 +12,8 @@ export interface Material {
   tags: string;
   color: string;
   wordCount: number;
+  /** 来源网页链接；手工素材为空。 */
+  sourceUrl: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -25,6 +27,7 @@ interface MaterialRow {
   tags: string;
   color: string;
   word_count: number;
+  source_url: string;
   created_at: string;
   updated_at: string;
 }
@@ -39,6 +42,7 @@ function mapMaterial(row: MaterialRow): Material {
     tags: row.tags,
     color: row.color,
     wordCount: row.word_count,
+    sourceUrl: row.source_url,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -84,6 +88,7 @@ export interface CreateMaterialInput {
   summary?: string;
   tags?: string;
   color?: string;
+  sourceUrl?: string;
 }
 
 export function createMaterial(novelId: string, input: CreateMaterialInput = {}): Material {
@@ -91,8 +96,8 @@ export function createMaterial(novelId: string, input: CreateMaterialInput = {})
   const id = input.id ?? uid("mat");
   const content = input.content ?? "";
   run(
-    `INSERT INTO materials (id, novel_id, title, content, summary, tags, color, word_count, created_at, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?)`,
+    `INSERT INTO materials (id, novel_id, title, content, summary, tags, color, word_count, source_url, created_at, updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
     [
       id,
       novelId,
@@ -102,11 +107,33 @@ export function createMaterial(novelId: string, input: CreateMaterialInput = {})
       input.tags ?? "[]",
       input.color ?? "",
       countWords(content),
+      input.sourceUrl ?? "",
       at,
       at,
     ],
   );
   return getMaterial(id) as Material;
+}
+
+/**
+ * 新建素材并在素材场放一个对应节点。素材池与画布一一对应，避免「素材池有、画布没有」。
+ */
+export function createMaterialWithNode(novelId: string, input: CreateMaterialInput = {}, at: { x?: number; y?: number } = {}): Material {
+  const material = createMaterial(novelId, input);
+  const graph = getGraph(novelId);
+  const pool = graph.nodes.filter((node) => node.kind === "fragment" || node.kind === "note");
+  const index = pool.length;
+  createNode(novelId, {
+    kind: "fragment",
+    title: material.title,
+    body: stripHtml(material.content).slice(0, 500),
+    refKind: "material",
+    refId: material.id,
+    x: Number.isFinite(at.x) ? Number(at.x) : 80 + (index % 5) * 240,
+    y: Number.isFinite(at.y) ? Number(at.y) : 120 + Math.floor(index / 5) * 180,
+    source: "materials",
+  });
+  return material;
 }
 
 export interface UpdateMaterialInput {

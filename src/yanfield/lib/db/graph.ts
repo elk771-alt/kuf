@@ -148,8 +148,9 @@ export function ensureStructureNodes(novelId: string): void {
     const key = `${kind}:${refId}`;
     const found = byRef.get(key);
     if (found) {
-      run("UPDATE mind_nodes SET title = ?, parent_id = ?, x = ?, y = ?, order_index = ?, updated_at = ? WHERE id = ?", [
-        title, parentId, x, y, orderIndex, now, found,
+      // 已有节点不再覆盖坐标：卷/章的画布位置由用户拖动或「自动排列」决定，目录顺序只影响 parent/order。
+      run("UPDATE mind_nodes SET title = ?, parent_id = ?, order_index = ?, updated_at = ? WHERE id = ?", [
+        title, parentId, orderIndex, now, found,
       ]);
       return;
     }

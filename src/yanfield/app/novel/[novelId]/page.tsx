@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Archive, Boxes, Download, FolderOpen, Pencil, Target } from "lucide-react";
+import { ArrowLeft, Archive, Boxes, Download, FolderOpen, Globe, Pencil, Target } from "lucide-react";
 import AppShell from "@/components/layout/AppShell";
 import { Badge, Button, Card, Progress, Skeleton, useToast } from "@/components/ui/kit";
 import { apiPost, useApi, useDataChanged } from "@/lib/client/api";
@@ -22,7 +22,6 @@ import { useT } from "@/lib/i18n";
 import { formatRelativeTime, formatWords } from "@/lib/ui/cn";
 import { EditNovelDialog } from "@/components/library/EditNovelDialog";
 import { ExportDialog } from "@/components/library/ExportDialog";
-import { CollectMaterialsDialog } from "@/components/library/CollectMaterialsDialog";
 import { VersionsDialog } from "@/components/library/VersionsDialog";
 import { editorHref } from "@/components/library/types";
 import { downloadNovelExport } from "@/components/library/utils";
@@ -57,7 +56,6 @@ export default function NovelOverviewPage() {
   );
   const statsApi = useApi<DashboardStats>("/api/stats");
   const [editOpen, setEditOpen] = React.useState(false);
-  const [collectOpen, setCollectOpen] = React.useState(false);
   const [versionsOpen, setVersionsOpen] = React.useState(false);
   const [folderBusy, setFolderBusy] = React.useState<"open" | "export" | "backup" | null>(null);
   const { toast } = useToast();
@@ -244,7 +242,7 @@ export default function NovelOverviewPage() {
           />
         )}
 
-        {/* 素材场入口：从概览直接进画布，或先搜集素材 */}
+        {/* 素材入口：从概览直接进画布，或去搜集素材 */}
         <section className="grid gap-3 @min-[720px]:grid-cols-2">
           <Link
             href={`/canvas/${novelId}`}
@@ -260,21 +258,20 @@ export default function NovelOverviewPage() {
               </span>
             </span>
           </Link>
-          <button
-            type="button"
-            onClick={() => setCollectOpen(true)}
-            className="group flex items-start gap-3 rounded-lg border border-line bg-surface p-4 text-left shadow-xs transition-colors hover:border-line-strong hover:bg-surface-2"
+          <Link
+            href={`/gather/${novelId}`}
+            className="group flex items-start gap-3 rounded-lg border border-line bg-surface p-4 shadow-xs transition-colors hover:border-line-strong hover:bg-surface-2"
           >
             <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent">
-              <Archive className="size-4.5" />
+              <Globe className="size-4.5" />
             </span>
             <span className="min-w-0">
               <span className="flex items-center gap-1.5 font-serif text-[15px] text-ink">{tr("搜集素材")}</span>
               <span className="mt-1 block text-[12px] leading-5 text-ink-3">
-                {tr("从书、网页、论文里各摘一段存进来；素材场会按你的连线把它们排成故事。")}
+                {tr("按主题自动检索中英文资料，或自己摘一段存进来。")}
               </span>
             </span>
-          </button>
+          </Link>
         </section>
 
         <Card className="flex flex-wrap items-center justify-between gap-3 p-4">

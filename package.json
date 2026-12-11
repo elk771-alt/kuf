@@ -1,6 +1,6 @@
 {
   "name": "dsh-clio",
-  "version": "1.0.11",
+  "version": "1.0.12",
   "description": "起笔 Clio — DeepSeek Harness 里的中文长文写作台：素材场、伴写、文风档案、知识库、多文体模板与排版输出。",
   "type": "module",
   "main": "./dist/host.js",

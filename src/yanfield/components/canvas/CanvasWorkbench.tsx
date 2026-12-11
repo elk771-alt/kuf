@@ -261,7 +261,7 @@ export function CanvasWorkbench({ novelId }: { novelId: string }) {
     dragRef.current = null;
     if (drag?.mode === "node") {
       const dirty = allNodes.filter((node) => drag.origin.has(node.id));
-      const movable = dirty.filter((node) => !isStructure(node) && node.kind !== "block");
+      const movable = dirty.filter((node) => node.kind !== "block");
       const movedChapters = dirty.filter((node) => node.kind === "chapter");
       const movedBlocks = dirty.filter((node) => node.kind === "block");
       try {

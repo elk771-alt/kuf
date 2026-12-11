@@ -11,7 +11,7 @@
 
 [![DSH 版本](https://img.shields.io/badge/DSH-%E2%89%A5%200.2.1--rc.5-4f7864?style=flat-square)](#安装)
 [![构建用 Node](https://img.shields.io/badge/Node-%E2%89%A5%2022.19-4f7864?style=flat-square)](https://nodejs.org)
-![版本](https://img.shields.io/badge/version-1.0.11-a97f2b&style=flat-square)
+![版本](https://img.shields.io/badge/version-1.0.12-a97f2b&style=flat-square)
 [![npm](https://img.shields.io/npm/v/dsh-clio?style=flat-square&color=4f7864)](https://www.npmjs.com/package/dsh-clio)
 [![许可](https://img.shields.io/badge/license-PolyForm%20Noncommercial-a97f2b?style=flat-square)](LICENSE)
 
@@ -20,7 +20,7 @@
 </div>
 
 > [!TIP]
-> **一分钟装好：** ① Harness 左下角 **Plugins** → 添加插件，输入包名 `dsh-clio` 安装；或者下载 [`releases/dsh-clio-1.0.11.tgz`](releases/dsh-clio-1.0.11.tgz) 用 **Add plugin** 选文件；② 完全退出 Harness 再打开；③ 侧栏点「起笔 Clio」。
+> **一分钟装好：** ① Harness 左下角 **Plugins** → 添加插件，输入包名 `dsh-clio` 安装；或者下载 [`releases/dsh-clio-1.0.12.tgz`](releases/dsh-clio-1.0.12.tgz) 用 **Add plugin** 选文件；② 完全退出 Harness 再打开；③ 侧栏点「起笔 Clio」。
 > 图文步骤与常见问题见 [INSTALL.md](INSTALL.md)。不需要命令行，不需要装 Node。
 
 > [!NOTE]
@@ -41,6 +41,7 @@
 - **写作台**：作品 / 卷 / 章三级结构，三栏布局（目录 · 正文 · AI），自动保存、字数统计、专注模式、排版可调、宣纸 / 夜航双主题。
 - **一条流水线**：概览 / 素材场 / 写作 / 校对 / 输出五个入口随时互通，先攒素材再写，或写完再拆回画布。
 - **素材场**：无限画布上摊开灵感、场景、摘录与段落；连顺序线决定正文先后，连关联线表达暗线，拖动分组即收束。
+- **全网搜集素材**：写一个主题，自动拆中英文检索词、搜必应、抓正文、把外语资料译成中文摘要；勾选后直接存进当前作品的素材池，付费内容只留链接与出处。
 - **伴写与起草**：停笔片刻，光标后浮出浅灰续写（Tab 接受、Esc 忽略，可调上文范围、长度与风格）；需要整段时用「起草」带资料写。
 - **文风档案**：从自己的文章里析出写作守则，或从预设与自定义范例里挑一套，AI 按它写。
 - **知识库**：跨作品的设定、资料与判断，写作时用 `@知识` 直接引用。

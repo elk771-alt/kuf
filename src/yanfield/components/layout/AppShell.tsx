@@ -6,7 +6,7 @@
  */
 import * as React from "react";
 import Link from "next/link";
-import { Boxes, Printer, ScanText } from "lucide-react";
+import { Boxes, Printer, ScanText, Search } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { novelBackTarget } from "@/lib/app-nav";
 import { GITHUB_URL } from "@/components/landing/constants";
@@ -29,7 +29,7 @@ import { IconButton, Tooltip } from "@/components/ui/kit";
 import { useT } from "@/lib/i18n";
 import { LinkPendingIcon } from "@/components/ui/LinkPendingIcon";
 
-export type AppShellActive = "library" | "overview" | "outline" | "bible" | "archives" | "editor" | "canvas" | "review" | "export" | "settings";
+export type AppShellActive = "library" | "overview" | "outline" | "bible" | "archives" | "editor" | "canvas" | "gather" | "review" | "export" | "settings";
 
 const RAIL_ITEMS = [
   { key: "library", href: "/library", label: "书架", icon: Library },
@@ -41,6 +41,7 @@ function novelTabs(novelId: string) {
     { key: "overview", href: `/novel/${novelId}`, label: "概览", icon: LayoutDashboard },
     { key: "editor", href: `/editor/${novelId}`, label: "写作", icon: PenLine },
     { key: "canvas", href: `/canvas/${novelId}`, label: "素材场", icon: Boxes },
+    { key: "gather", href: `/gather/${novelId}`, label: "搜集素材", icon: Search },
     { key: "review", href: `/review/${novelId}`, label: "校对", icon: ScanText },
     { key: "export", href: `/export/${novelId}`, label: "输出", icon: Printer },
   ] as const;

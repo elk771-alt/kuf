@@ -69,6 +69,39 @@ CREATE TABLE IF NOT EXISTS materials (
 CREATE INDEX IF NOT EXISTS idx_materials_novel ON materials(novel_id, updated_at DESC);
 `;
 
+/** 全网搜集素材：一次检索一条记录，候选条目挂在下面，入库后指向 materials。 */
+const MATERIAL_SEARCH_SCHEMA = `
+CREATE TABLE IF NOT EXISTS material_searches (
+  id TEXT PRIMARY KEY,
+  novel_id TEXT NOT NULL REFERENCES novels(id) ON DELETE CASCADE,
+  query TEXT NOT NULL DEFAULT '',
+  categories TEXT NOT NULL DEFAULT '[]',
+  status TEXT NOT NULL DEFAULT 'running',
+  summary TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_material_searches_novel ON material_searches(novel_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS material_search_items (
+  id TEXT PRIMARY KEY,
+  search_id TEXT NOT NULL REFERENCES material_searches(id) ON DELETE CASCADE,
+  novel_id TEXT NOT NULL,
+  title TEXT NOT NULL DEFAULT '',
+  title_original TEXT NOT NULL DEFAULT '',
+  url TEXT NOT NULL DEFAULT '',
+  site TEXT NOT NULL DEFAULT '',
+  snippet TEXT NOT NULL DEFAULT '',
+  content TEXT NOT NULL DEFAULT '',
+  published_at TEXT NOT NULL DEFAULT '',
+  lang TEXT NOT NULL DEFAULT '',
+  paywalled INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'candidate',
+  material_id TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_material_search_items_search ON material_search_items(search_id, created_at);
+`;
+
 const STYLE_PROFILE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS style_profiles (
   id TEXT PRIMARY KEY,
@@ -678,6 +711,48 @@ const MIGRATIONS: ((db: DB) => void)[] = [
         row.updated_at,
       );
       link.run(row.id, row.id);
+    }
+  },
+  // v15：全网搜集素材。素材补来源链接，另存检索记录与候选条目。
+  (db) => {
+    const materialColumns = columnsOf(db, "materials");
+    if (!materialColumns.has("source_url")) {
+      db.exec("ALTER TABLE materials ADD COLUMN source_url TEXT NOT NULL DEFAULT ''");
+    }
+    db.exec(MATERIAL_SEARCH_SCHEMA);
+  },
+  // v16：检索记录记住按哪些类目搜（文字/新闻/学术/视频）。
+  (db) => {
+    const cols = columnsOf(db, "material_searches");
+    if (!cols.has("categories")) {
+      db.exec("ALTER TABLE material_searches ADD COLUMN categories TEXT NOT NULL DEFAULT '[]'");
+    }
+  },
+  // v17：素材池里每篇素材都要在素材场有节点；补齐历史上漏建的（搜集保存的素材曾经没进画布）。
+  (db) => {
+    const rows = db.prepare(`
+      SELECT m.id, m.novel_id, m.title, m.content, m.created_at, m.updated_at
+      FROM materials m
+      WHERE NOT EXISTS (SELECT 1 FROM mind_nodes n WHERE n.ref_kind = 'material' AND n.ref_id = m.id)
+    `).all() as { id: string; novel_id: string; title: string; content: string; created_at: string; updated_at: string }[];
+    if (rows.length === 0) return;
+    const mapOf = db.prepare("SELECT id FROM mind_maps WHERE novel_id = ? ORDER BY created_at ASC LIMIT 1");
+    const countOf = db.prepare("SELECT COUNT(*) AS n FROM mind_nodes WHERE map_id = ? AND kind IN ('fragment','note')");
+    const insert = db.prepare(
+      `INSERT INTO mind_nodes (id, map_id, parent_id, title, note, kind, chapter_id, x, y, created_at, updated_at,
+        ref_kind, ref_id, order_index, collapsed, color, tags, status, source, used_chapter_id, w, h)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    );
+    for (const row of rows) {
+      const map = mapOf.get(row.novel_id) as { id: string } | undefined;
+      if (!map) continue;
+      const index = (countOf.get(map.id) as { n: number }).n;
+      const text = row.content.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 500);
+      insert.run(
+        randomUUID(), map.id, null, row.title || "未命名素材", text, "fragment", null,
+        80 + (index % 5) * 240, 120 + Math.floor(index / 5) * 180,
+        row.created_at, row.updated_at, "material", row.id, 0, 0, "", "[]", "raw", "materials", null, 0, 0,
+      );
     }
   },
 ];

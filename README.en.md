@@ -11,7 +11,7 @@ Your book stays local, the model is the DeepSeek you already configured, and eve
 
 [![DSH version](https://img.shields.io/badge/DSH-%E2%89%A5%200.2.1--rc.5-4f7864?style=flat-square)](#install)
 [![Node for builds](https://img.shields.io/badge/Node-%E2%89%A5%2022.19-4f7864?style=flat-square)](https://nodejs.org)
-[![Version](https://img.shields.io/badge/version-1.0.11-a97f2b&style=flat-square)](https://github.com/elk771-alt/kuf/releases/latest)
+[![Version](https://img.shields.io/badge/version-1.0.12-a97f2b&style=flat-square)](https://github.com/elk771-alt/kuf/releases/latest)
 [![license](https://img.shields.io/badge/license-PolyForm%20Noncommercial-a97f2b?style=flat-square)](LICENSE)
 
 [Install](#install) · [First run](#first-run) · [Features](#features) · [AI and cost](#ai-and-cost) · [Screenshots](#screenshots) · [Data and backup](#data-and-backup) · [Troubleshooting](#troubleshooting) · [Development](#development) · [中文](README.md)
@@ -34,6 +34,7 @@ Clio is a **DeepSeek Harness plugin**, not a standalone app. After installation 
 - **Writing desk** — novels / volumes / chapters, three columns (outline · prose · AI), autosave, word counts, focus mode, adjustable typography, and two themes (rice-paper light, night-sail dark).
 - **One pipeline** — Overview / Material field / Writing / Review / Export, all one click apart: collect material first, or write first and break it back into the map.
 - **Material field** — an infinite canvas for ideas, scenes, excerpts and paragraphs. Order lines decide prose order, relation lines carry subplots; group and drag to consolidate.
+- **Gather from the web** — describe a topic and Clio plans Chinese and English queries, searches Bing, fetches page text, and translates foreign titles into Chinese; pick what you need and keep it in the current book's material pool. Paywalled sources are listed with a link only.
 - **Companion & draft** — pause and a pale suggestion appears after the caret (Tab accepts, Esc dismisses; tune context, length and style). Use Draft when you need a whole passage from your materials.
 - **Style profiles** — extract rules from your own writing, or pick a preset / custom example; the assistant and companion write to it.
 - **Knowledge base** — reusable notes across books, cited with `@knowledge` while writing.

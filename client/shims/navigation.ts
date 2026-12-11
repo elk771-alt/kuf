@@ -69,8 +69,9 @@ export function useParams<T extends Record<string, string> = Record<string, stri
   const canvas = pathname.match(/^\/canvas\/([^/]+)/)
   const review = pathname.match(/^\/review\/([^/]+)/)
   const output = pathname.match(/^\/export\/([^/]+)/)
+  const gather = pathname.match(/^\/gather\/([^/]+)/)
   const fragments = pathname.match(/^\/fragments\/([^/]+)/)
-  const id = decodeURIComponent(editor?.[1] || canvas?.[1] || mindmap?.[1] || fragments?.[1] || review?.[1] || output?.[1] || novel?.[1] || "")
+  const id = decodeURIComponent(editor?.[1] || canvas?.[1] || mindmap?.[1] || fragments?.[1] || review?.[1] || output?.[1] || gather?.[1] || novel?.[1] || "")
   return (id ? { novelId: id, id } : {}) as T
 }
 

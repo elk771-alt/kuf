@@ -124,12 +124,12 @@ export function useApi<T>(url: string | null, deps: unknown[] = []): UseApiState
 
 /* ============================== AI 流式请求 ============================== */
 
-export interface StreamHandlers {
-  onEvent: (event: AiStreamEvent) => void;
+export interface StreamHandlers<T = AiStreamEvent> {
+  onEvent: (event: T) => void;
   signal?: AbortSignal;
 }
 
-async function consumeSse(res: Response, handlers: StreamHandlers): Promise<void> {
+async function consumeSse<T = AiStreamEvent>(res: Response, handlers: StreamHandlers<T>): Promise<void> {
   if (!res.ok) {
     let message = t("AI 请求失败（{status}）", { status: res.status });
     try {
@@ -158,7 +158,7 @@ async function consumeSse(res: Response, handlers: StreamHandlers): Promise<void
         const payload = trimmed.slice(5).trim();
         if (!payload || payload === "[DONE]") continue;
         try {
-          handlers.onEvent(JSON.parse(payload) as AiStreamEvent);
+          handlers.onEvent(JSON.parse(payload) as T);
         } catch {
           /* 忽略无法解析的心跳行 */
         }
@@ -261,6 +261,20 @@ export function streamStyleAnalyze(req: { name: string; sampleText: string }, ha
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...req, locale: getClioLocale() }),
+    signal: handlers.signal,
+  }).then((res) => consumeSse(res, handlers));
+}
+
+/** 全网搜集素材：同一条 SSE 协议，事件类型见 MaterialSearchEvent。 */
+export function streamMaterialSearch(
+  novelId: string,
+  req: { query: string; target?: number; categories?: string[] },
+  handlers: StreamHandlers<import("@/lib/types").MaterialSearchEvent>,
+): Promise<void> {
+  return fetch(apiUrl(`/api/novels/${novelId}/material-search`), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(req),
     signal: handlers.signal,
   }).then((res) => consumeSse(res, handlers));
 }

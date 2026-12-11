@@ -1,13 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { FilePlus2, Layers, PenLine, Search, Trash2, Upload } from "lucide-react";
+import { FilePlus2, Globe, Layers, PenLine, Search, Trash2, Upload } from "lucide-react";
 import { Button, ConfirmDialog, IconButton, Input, Skeleton, useToast } from "@/components/ui/kit";
 import { MaterialComposerDialog, type ComposerMode } from "./MaterialComposerDialog";
 import { apiDelete, apiPost, notifyDataChanged, useApi, useDataChanged } from "@/lib/client/api";
 import type { Material } from "@/lib/types";
 import { cn, formatRelativeTime, formatWords } from "@/lib/ui/cn";
 import { useT } from "@/lib/i18n";
+import { navigate } from "next/navigation";
 
 interface MaterialPoolPanelProps {
   novelId: string;
@@ -86,6 +87,10 @@ export function MaterialPoolPanel({ novelId, activeMaterialId, onSelect }: Mater
             className="h-8 pl-7 text-[12px]"
           />
         </div>
+        <Button size="sm" variant="secondary" className="w-full" onClick={() => navigate(`/gather/${novelId}`)}>
+          <Globe className="size-3.5" />
+          {tr("网络获取素材")}
+        </Button>
         <Button size="sm" variant="primary" className="w-full" onClick={() => openComposer("draft")}>
           <PenLine className="size-3.5" />
           {tr("起草一篇素材")}

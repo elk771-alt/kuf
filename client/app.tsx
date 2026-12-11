@@ -15,6 +15,7 @@ import NovelPage from "@/app/novel/[novelId]/page"
 import { CanvasWorkbench } from "@/components/canvas/CanvasWorkbench"
 import ReviewPage from "@/app/review/[novelId]/page"
 import ExportPage from "@/app/export/[novelId]/page"
+import GatherPage from "@/app/gather/[novelId]/page"
 import { navigate, useParams, usePathname, useSearchParams } from "./shims/navigation"
 
 function EditorRoute() {
@@ -43,6 +44,12 @@ function ExportRoute() {
   return <ExportPage novelId={params.novelId} />
 }
 
+function GatherRoute() {
+  const params = useParams<{ novelId: string }>()
+  if (!params.novelId) return null
+  return <GatherPage novelId={params.novelId} />
+}
+
 function DeskPages() {
   const pathname = usePathname()
   useEffect(() => {
@@ -59,6 +66,7 @@ function DeskPages() {
   if (/^\/editor\/[^/]+/.test(pathname)) return <EditorRoute />
   if (/^\/novel\/[^/]+/.test(pathname)) return <NovelPage />
   if (/^\/canvas\/[^/]+/.test(pathname)) return <CanvasRoute />
+  if (/^\/gather\/[^/]+/.test(pathname)) return <GatherRoute />
   if (/^\/review\/[^/]+/.test(pathname)) return <ReviewRoute />
   if (/^\/export\/[^/]+/.test(pathname)) return <ExportRoute />
   return <LibraryPage />

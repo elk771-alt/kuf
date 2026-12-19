@@ -417,13 +417,13 @@ function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
   return Boolean(value) && typeof (value as AsyncIterable<unknown>)[Symbol.asyncIterator] === "function"
 }
 
-export function createHttpHandler(ctx: { get?: (name: string) => unknown }) {
-  return (req: NodeRequest, res: NodeResponse) => handleHttp(ctx, req, res, PREFIX)
+export function createHttpHandler() {
+  return (req: NodeRequest, res: NodeResponse) => handleHttp(req, res, PREFIX)
 }
 
 registerLocalServerAutoStart();
 
-export function apply(ctx: { effect?: (fn: () => void, label?: string) => void; inject?: (deps: string[], fn: (scoped: { llm?: LlmLike; get?: (name: string) => unknown }) => void) => void; get?: (name: string) => unknown; webServer?: { register: (route: { kind: string; path: string; handler: (req: NodeRequest, res: NodeResponse) => unknown }) => () => void }; llm?: LlmLike }, config?: PluginConfig): void {
+export function apply(ctx: { effect?: (fn: () => void, label?: string) => void; inject?: (deps: string[], fn: (scoped: { llm?: LlmLike; get?: (name: string) => unknown }) => void) => void; get?: (name: string) => unknown; webServer?: { register: (route: { kind: string; path: string; auth: "required"; handler: (req: NodeRequest, res: NodeResponse) => unknown }) => () => void }; llm?: LlmLike }, config?: PluginConfig): void {
   const resolved = config ?? {}
   prepareDatabase(resolved)
   setHarnessBridge(createBridge(ctx, resolved))
@@ -435,17 +435,17 @@ export function apply(ctx: { effect?: (fn: () => void, label?: string) => void; 
       }, resolved))
     })
   }
-  const handler = createHttpHandler(ctx)
+  const handler = createHttpHandler()
   if (ctx.webServer && typeof ctx.effect === "function") {
     ctx.effect(
-      () => ctx.webServer!.register({ kind: "prefix", path: PREFIX, handler }),
+      () => ctx.webServer!.register({ kind: "prefix", path: PREFIX, auth: "required", handler }),
       "dsh-clio: /clio routes",
     )
   }
 }
 
 export { randomUUID }
-export default { name, inject: ["webServer", "connection"], apply }
+export default { name, inject: ["webServer"], apply }
 
 interface NodeRequest {
   method?: string

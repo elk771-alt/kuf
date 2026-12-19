@@ -6,7 +6,7 @@
 Make sure you fully quit and restarted Harness (a refresh is not enough; the plugin ships host-side code). Check `Settings → Plugins` that `dsh-yanfield` is enabled and at the version you installed; `Yanfield → Settings → About → Build` shows when this package was built.
 
 **Version is not compatible.**
-The plugin requires Harness `>=0.2.1-rc.5`. Upgrade or roll back Harness, then install again.
+The plugin requires Harness `>=0.3.0-rc.4`. Upgrade Harness to a compatible version, then install the plugin again.
 
 **UI opens but the model does not work.**
 See "Models and balance" below.

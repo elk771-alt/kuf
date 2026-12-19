@@ -93,7 +93,7 @@ for (const [name, html, lang] of [["index.html", zh, "zh"], ["en/index.html", en
   if (!install.includes(menu) || !install.includes("<code>dsh-clio</code>")) {
     fail(`${name}: missing instructions for adding the plugin by package name`)
   }
-  if (!html.includes("0.2.1-rc.5")) fail(`${name}: missing minimum DSH version`)
+  if (!html.includes("0.3.0-rc.4")) fail(`${name}: missing minimum DSH version`)
   if (/open[- ]source/i.test(html.replace(/not an unrestricted open-source license/i, "")) && lang === "en") fail(`${name}: "open source" wording`)
   if (/github\.com\/ZzimaR\/yanfield(?![\w.-])/i.test(html)) fail(`${name}: links to the retired standalone repository`)
 }

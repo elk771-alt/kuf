@@ -9,7 +9,7 @@
 Manuscript, outline, world notes and an AI assistant on one desk.<br>
 Your book stays local, the model is the DeepSeek you already configured, and every AI edit is reviewed by you.
 
-[![DSH version](https://img.shields.io/badge/DSH-%E2%89%A5%200.2.1--rc.5-4f7864?style=flat-square)](#install)
+[![DSH version](https://img.shields.io/badge/DSH-%E2%89%A5%200.3.0--rc.4-4f7864?style=flat-square)](#install)
 [![Node for builds](https://img.shields.io/badge/Node-%E2%89%A5%2022.19-4f7864?style=flat-square)](https://nodejs.org)
 [![Version](https://img.shields.io/badge/version-1.0.12-a97f2b&style=flat-square)](https://github.com/elk771-alt/kuf/releases/latest)
 [![license](https://img.shields.io/badge/license-PolyForm%20Noncommercial-a97f2b?style=flat-square)](LICENSE)
@@ -46,7 +46,7 @@ Clio is a **DeepSeek Harness plugin**, not a standalone app. After installation 
 
 ## Install
 
-Requires DeepSeek Harness `>=0.2.1-rc.5`.
+Requires DeepSeek Harness `>=0.3.0-rc.4`.
 
 1. In DSH, open **Plugins → Add plugin**.
 2. Enter `dsh-clio` in **Package name or address** and click **Install**.

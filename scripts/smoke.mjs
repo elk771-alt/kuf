@@ -28,13 +28,22 @@ let toolSequence = 0
 const scriptedReplies = []
 const outputLimits = []
 const requestedRoutes = []
+const registeredRoutes = []
 const ctx = {
   get(name) {
-    if (name === "connection") return { requestRejection: () => null }
     if (name === "credentials") return { resolve: async () => ({ value: "smoke-fixture" }) }
     return undefined
   },
   deepseekAccount: { getState: async () => ({ status: "signed-out" }) },
+  effect(fn) {
+    return fn()
+  },
+  webServer: {
+    register(route) {
+      registeredRoutes.push(route)
+      return () => {}
+    },
+  },
   llm: {
     listProviders: () => [{ id: "deepseek-account" }, { id: "deepseek-official" }, ...(localRoute ? [{ id: "lmstudio" }] : [])],
     listModels: async (route) => route === "lmstudio"
@@ -83,7 +92,12 @@ const ctx = {
   },
 }
 plugin.apply(ctx)
-let handler = host.createHttpHandler(ctx)
+// 回归：/clio 路由必须显式要求 DSH 鉴权，且不能再依赖已移除的 connection 服务。
+assert.deepEqual(plugin.inject, ["webServer"])
+assert.equal(registeredRoutes.length, 1)
+assert.equal(registeredRoutes[0].path, "/clio")
+assert.equal(registeredRoutes[0].auth, "required")
+let handler = host.createHttpHandler()
 
 function call(method, url, body, requestHeaders = body ? { "content-type": "application/json" } : {}) {
   const req = Readable.from(body ? [Buffer.from(body)] : [])
@@ -505,7 +519,7 @@ try {
   assert.equal((await api("PATCH", "/settings", { defaultContext: { contextBudget: 2000001 } })).status, 400)
   const restarted = await import(`${pathToFileURL(path.join(root, "dist", "host.js")).href}?restart`)
   restarted.apply(ctx)
-  handler = restarted.createHttpHandler(ctx)
+  handler = restarted.createHttpHandler()
   assert.equal((await api("GET", "/settings")).data.defaultContext.contextBudget, 12000)
   assert.equal((await api("GET", "/providers/harness")).data.current, "harness:deepseek-official")
 
@@ -1931,7 +1945,7 @@ try {
     async restart() {
       const freshHost = await import(`${pathToFileURL(path.join(root, "dist", "host.js")).href}?restart-after-restore`)
       freshHost.apply(ctx)
-      handler = freshHost.createHttpHandler(ctx)
+      handler = freshHost.createHttpHandler()
     },
   })
 

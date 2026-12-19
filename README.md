@@ -9,7 +9,7 @@
 正文、大纲、设定与 AI 助手，在同一张书桌上。<br>
 书稿留在本地，模型用你已配好的 DeepSeek，AI 的改动由你逐段审阅。
 
-[![DSH 版本](https://img.shields.io/badge/DSH-%E2%89%A5%200.2.1--rc.5-4f7864?style=flat-square)](#安装)
+[![DSH 版本](https://img.shields.io/badge/DSH-%E2%89%A5%200.3.0--rc.4-4f7864?style=flat-square)](#安装)
 [![构建用 Node](https://img.shields.io/badge/Node-%E2%89%A5%2022.19-4f7864?style=flat-square)](https://nodejs.org)
 ![版本](https://img.shields.io/badge/version-1.0.12-a97f2b&style=flat-square)
 [![npm](https://img.shields.io/npm/v/dsh-clio?style=flat-square&color=4f7864)](https://www.npmjs.com/package/dsh-clio)
@@ -53,7 +53,7 @@
 
 ## 安装
 
-需要 DeepSeek Harness `>=0.2.1-rc.5`。
+需要 DeepSeek Harness `>=0.3.0-rc.4`。
 
 1. 在 DSH 中打开 **插件 → 添加插件**。
 2. 在 **包名或地址** 中输入 `dsh-clio`，点击 **安装**。

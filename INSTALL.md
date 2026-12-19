@@ -40,7 +40,7 @@ npm test          # 构建 + 自检 + 冒烟测试
 
 ## 环境要求
 
-- DeepSeek Harness ≥ 0.2.1-rc.5
+- DeepSeek Harness ≥ 0.3.0-rc.4
 - 不需要额外安装 Node.js（Harness 自带运行时）
 - 模型：用 Harness 里已登录的 DeepSeek 账号即可；想省钱可在 **设置 → 模型** 里加本地 Ollama / LM Studio。
 

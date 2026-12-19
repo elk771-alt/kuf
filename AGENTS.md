@@ -65,7 +65,7 @@ Path alias: `@/` means `src/yanfield/`. Use this alias for imports from the writ
 
 ## 4. Build, test, and local development
 
-Requirements: Node.js ≥ 22.19 and a DSH install ≥ 0.2.1-rc.5.
+Requirements: Node.js ≥ 22.19 and a DSH install ≥ 0.3.0-rc.4.
 
 ```bash
 npm ci

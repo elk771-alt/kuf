@@ -54,17 +54,6 @@ const compiled: CompiledRoute[] = routes
   })
   .sort((a, b) => b.score - a.score)
 
-function rejection(ctx: { get?: (name: string) => unknown }, req: NodeRequest): number | null {
-  try {
-    const connection = ctx.get?.("connection") as { requestRejection?: (input: { headers: NodeRequest["headers"] }) => number | null | undefined } | undefined
-    if (!connection || typeof connection.requestRejection !== "function") return 403
-    const status = connection.requestRejection({ headers: req.headers })
-    return status ? status : null
-  } catch {
-    return 403
-  }
-}
-
 function json(res: NodeResponse, status: number, body: unknown): void {
   const text = JSON.stringify(body)
   res.statusCode = status
@@ -140,16 +129,10 @@ async function writeWebResponse(res: NodeResponse, response: Response): Promise<
 }
 
 export async function handleHttp(
-  ctx: { get?: (name: string) => unknown },
   req: NodeRequest,
   res: NodeResponse,
   prefix: string,
 ): Promise<void> {
-  const denied = rejection(ctx, req)
-  if (denied) {
-    json(res, denied, { error: "未授权" })
-    return
-  }
   const url = new URL(req.url || "/", "http://clio.local")
   const pathname = url.pathname.replace(new RegExp(`^${prefix}`), "") || "/"
   const method = (req.method || "GET").toUpperCase()

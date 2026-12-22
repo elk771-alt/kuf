@@ -1,0 +1,28 @@
+name: 同步 GitHub Release 说明
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "releases/*.md"
+      - ".github/workflows/sync-release-notes.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 用仓库里的更新说明替换当前 Release 正文
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName)"
+          notes="releases/$tag.md"
+          if [[ ! -f "$notes" ]]; then
+            echo "当前 Release $tag 没有 releases/$tag.md，跳过。"
+            exit 0
+          fi
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --notes-file "$notes"

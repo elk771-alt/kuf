@@ -15,6 +15,7 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v6
       - name: 用仓库里的更新说明替换当前 Release 正文
         env:
           GH_TOKEN: ${{ github.token }}

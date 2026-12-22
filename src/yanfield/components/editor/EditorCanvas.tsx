@@ -50,6 +50,7 @@ import type { AgentRun } from "@/lib/ai/agent/types";
 import { EditorStatusBar } from "./EditorStatusBar";
 import { ChapterMaterials } from "./ChapterMaterials";
 import { MaterialBlock } from "./extensions/MaterialBlock";
+import { DocumentBlock } from "./extensions/DocumentBlock";
 import type { GraphNode, GraphPayload } from "@/lib/db/graph";
 
 export interface ChapterEditorPosition {
@@ -252,6 +253,7 @@ export function EditorCanvas(props: EditorCanvasProps) {
     () => [
       StarterKit.configure({ heading: { levels: [1, 2, 3] } }),
       MaterialBlock,
+      DocumentBlock,
       Placeholder.configure({ placeholder: tr("在这里落笔……写成段落，别写成 PPT。") }),
       Highlight.configure({ multicolor: false }),
       FindHighlight,

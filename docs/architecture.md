@@ -60,6 +60,7 @@ SQLite，默认 `$DSH_HOME/yanfield/yanfield.db`；可用 `YANFIELD_DB_PATH` 或
 | 表 | 内容 |
 | --- | --- |
 | `novels` / `volumes` / `chapters` | 作品、卷、章节（正文为 HTML） |
+| `documents` | 独立长文；章节用 `data-document-id` 联动块引用它，保存时以文档正文回填章节 |
 | `novel_outlines` / `volume_outlines` / `chapter_blueprints` | 三级大纲与章纲 |
 | `characters` / `world_settings` / `foreshadows` | 资料卡 |
 | `story_archives` | 故事档案（摘要、状态、变动、时间线、冲突） |

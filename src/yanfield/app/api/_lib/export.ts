@@ -1,7 +1,7 @@
 /**
  * 导出工具：把作品/卷/章渲染为 Markdown 或纯文本，并生成附件下载响应。
  */
-import type { Chapter, Novel, Volume } from "@/lib/types";
+import type { Chapter, DocumentFile, Novel, Volume } from "@/lib/types";
 import { blocksWithIds } from "@/lib/blocks";
 import { getTemplate} from "@/lib/templates";
 import { resolveTemplate } from "@/lib/template-registry";
@@ -323,6 +323,29 @@ export function buildExport(input: ExportInput): ExportResult {
 /** 单章正文转 Markdown（Obsidian 导出复用同一套转换规则）。 */
 export function chapterToMarkdown(chapter: Chapter): string {
   return markdown(chapter.content);
+}
+
+export type DocumentExportFormat = "md" | "txt";
+
+/** 独立文档的 Markdown 正文（文件夹存储与文件下载共用）。 */
+export function documentMarkdown(document: Pick<DocumentFile, "title" | "content">): string {
+  const title = document.title.replace(/\s+/g, " ").trim() || "未命名文档";
+  const body = markdown(document.content).trim();
+  return body ? `# ${title}\n\n${body}\n` : `# ${title}\n`;
+}
+
+/** 独立文档导出：Markdown 或纯文本，不包含数据库里的内部联动标记。 */
+export function buildDocumentExport(document: DocumentFile, format: DocumentExportFormat): ExportResult {
+  const title = document.title.replace(/\s+/g, " ").trim() || "未命名文档";
+  const body =
+    format === "md"
+      ? documentMarkdown(document)
+      : `${title}\n\n${plain(document.content)}\n`;
+  return {
+    body,
+    fileName: `${safeFileName(title)}-${dateStamp()}.${format}`,
+    contentType: format === "md" ? "text/markdown; charset=utf-8" : "text/plain; charset=utf-8",
+  };
 }
 
 /** 构造带 Content-Disposition 的附件下载响应（中文文件名走 RFC 5987） */

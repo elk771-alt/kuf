@@ -148,7 +148,7 @@ function crc32(buffer: Buffer): number {
 }
 
 /** 只用 store（不压缩）的 ZIP，够 Word 打开，也避免引 zlib 依赖。 */
-function zipStore(files: Array<{ name: string; data: string }>): Buffer {
+export function zipStore(files: Array<{ name: string; data: string }>): Buffer {
   const locals: Buffer[] = [];
   const centrals: Buffer[] = [];
   let offset = 0;

@@ -10,6 +10,8 @@ import type { AppSettings } from "@/lib/types"
 import { resetFloatWindowSize } from "@/components/editor/FloatWindow"
 import { EditorWorkbench } from "@/components/editor/EditorWorkbench"
 import LibraryPage from "@/app/library/page"
+import DocumentsPage from "@/app/documents/page"
+import DocumentPage from "@/app/documents/[id]/page"
 import SettingsPage from "@/app/settings/page"
 import NovelPage from "@/app/novel/[novelId]/page"
 import { CanvasWorkbench } from "@/components/canvas/CanvasWorkbench"
@@ -62,6 +64,8 @@ function DeskPages() {
   }, [pathname])
 
   if (pathname === "/" || pathname === "/library") return <LibraryPage />
+  if (pathname === "/documents") return <DocumentsPage />
+  if (/^\/documents\/[^/]+/.test(pathname)) return <DocumentPage />
   if (pathname === "/settings") return <SettingsPage />
   if (/^\/editor\/[^/]+/.test(pathname)) return <EditorRoute />
   if (/^\/novel\/[^/]+/.test(pathname)) return <NovelPage />

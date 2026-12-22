@@ -13,7 +13,7 @@ interface FileSettings {
   keepBackups: number;
 }
 
-/** 设置 · 本地文件：作品文件夹放哪、长什么样、怎么打开。 */
+/** 设置 · 本地文件：作品文件夹和独立文档放哪、长什么样、怎么打开。 */
 export function FilesSection() {
   const tr = useT();
   const { toast } = useToast();
@@ -44,7 +44,7 @@ export function FilesSection() {
     setError(null);
     try {
       await apiPatch("/api/files", { root: root.trim() });
-      toast({ title: tr("已保存"), description: tr("新作品会建在这里；已有作品可重新导出到新位置。") });
+      toast({ title: tr("已保存"), description: tr("新作品和文档文件会建在这里；已有作品可重新导出到新位置。") });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : tr("保存失败"));
     } finally {
@@ -89,8 +89,8 @@ export function FilesSection() {
           ]}
         />
         <Input
-          label={tr("作品文件夹根目录")}
-          hint={tr("每本书会在这里建一个子文件夹：正文 / 素材 / 导出 / 备份。")}
+          label={tr("本地文件根目录")}
+          hint={tr("每本书会在这里建一个子文件夹：正文 / 素材 / 导出 / 备份；独立文档存到「文档」。")}
           value={root}
           onChange={(event) => setRoot(event.target.value)}
           placeholder={data?.defaultRoot ?? "~/Documents/起笔"}
@@ -113,7 +113,7 @@ export function FilesSection() {
       <Card className="space-y-2 p-4 text-[12.5px] leading-5 text-ink-2">
         <p className="font-medium text-ink">{tr("现在文件都在哪")}</p>
         <p>{tr("正文、结构、设置仍然存在数据库 ~/.dsh/clio/clio.db 里；上传的封面在 ~/.dsh/clio/covers/，运行日志在 ~/.dsh/clio/logs/。")}</p>
-        <p>{tr("作品文件夹是可读的副本：在写作台或输出页点「导出到文件夹」，就会刷新 正文/Chapter.md、素材/素材.md 与 导出/整本.md。")}</p>
+        <p>{tr("作品文件夹和「文档」都是可读的副本：在写作台或输出页点「导出到文件夹」，就会刷新 正文/Chapter.md、素材/素材.md 与 导出/整本.md；在文档页点「存到文件」，会把当前文档写成「文档/标题-短ID.md」。")}</p>
         <p className="text-ink-3">{tr("数据库是唯一真相源，文件夹里的改动不会反向写回；这样不会出现「数据库和文件谁对」的问题。")}</p>
       </Card>
     </div>

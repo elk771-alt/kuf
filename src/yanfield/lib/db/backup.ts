@@ -11,6 +11,7 @@ import { applySchemaMigrations, getDb, getDbPath, openBackupDatabase, SCHEMA_VER
 import { invalidBackup } from "./backup-file"
 import { remapId, restoreActions, restoreAgentRun, restoreRelations } from "./backup-references"
 import { sanitizeBackupPreferences, remapBackupPreferences } from "@/lib/backup-preferences"
+import { documentIdsInHtml, remapDocumentIds } from "@/lib/document-html"
 
 type Cell = string | number | null
 type Row = Record<string, Cell>
@@ -21,6 +22,7 @@ type Column = { name: string; type: "TEXT" | "INTEGER" | "REAL"; pk: number; not
 const tables = [
   "novels", "volumes", "chapters", "chapter_blocks", "chapter_versions", "novel_outlines", "volume_outlines", "chapter_blueprints",
   "materials",
+  "documents",
   "material_searches",
   "material_search_items",
   "characters", "world_settings", "locations", "foreshadows", "story_archives", "chat_sessions",
@@ -55,8 +57,19 @@ function columns(db: DB, table: Table): Column[] {
 function collect(db: DB, novelIds: string[] | null, includesKeys: boolean): Rows {
   const ids = novelIds === null ? [] : [JSON.stringify(novelIds)]
   const selected = "SELECT value FROM json_each(?)"
+  const embeddedDocumentIds = novelIds === null ? null : [...new Set(
+    (db.prepare(`SELECT content FROM chapters WHERE novel_id IN (${selected})`).all(...ids) as { content: string }[])
+      .flatMap(row => documentIdsInHtml(row.content)),
+  )]
   return Object.fromEntries(tables.map(table => {
     if (novelIds && globalTables.has(table)) return [table, []]
+    // Documents are global and may be embedded by several books. A book backup carries only
+    // the documents whose IDs appear in that book's chapters.
+    if (table === "documents") {
+      return [table, embeddedDocumentIds === null
+        ? db.prepare("SELECT * FROM documents ORDER BY rowid").all()
+        : db.prepare(`SELECT * FROM documents WHERE id IN (${selected}) ORDER BY rowid`).all(JSON.stringify(embeddedDocumentIds))]
+    }
     const filter = novelIds === null ? "" : table === "novels" ? `WHERE id IN (${selected})` :
       table === "chat_messages" ? `WHERE session_id IN (SELECT id FROM chat_sessions WHERE novel_id IN (${selected}))` :
         blockTables.has(table) ? `WHERE chapter_id IN (SELECT id FROM chapters WHERE novel_id IN (${selected}))` :
@@ -241,12 +254,15 @@ function selectRows(rows: Rows, selected: Set<string>): Rows {
   const sessions = new Set(rows.chat_sessions.filter(row => selected.has(String(row.novel_id))).map(row => row.id))
   const maps = new Set(rows.mind_maps.filter(row => selected.has(String(row.novel_id))).map(row => row.id))
   const chapterIds = new Set(rows.chapters.filter(row => selected.has(String(row.novel_id))).map(row => row.id))
+  const documentIds = new Set(rows.chapters.filter(row => selected.has(String(row.novel_id)))
+    .flatMap(row => documentIdsInHtml(String(row.content))))
   return Object.fromEntries(tables.map(table => [
     table, globalTables.has(table) ? [] : rows[table].filter(row =>
       table === "chat_messages" ? sessions.has(row.session_id) :
         blockTables.has(table) ? chapterIds.has(row.chapter_id) :
           mindTables.has(table) ? maps.has(row.map_id) :
-          selected.has(String(table === "novels" ? row.id : row.novel_id))),
+            table === "documents" ? documentIds.has(String(row.id)) :
+              selected.has(String(table === "novels" ? row.id : row.novel_id))),
   ])) as Rows
 }
 
@@ -282,6 +298,9 @@ function prepareRow(table: Table, source: Row, ids: Map<string, string>): Row {
   if (ids.size && table === "characters") row.relations = JSON.stringify(restoreRelations(JSON.parse(String(row.relations)), ids))
   if (ids.size && table === "codex_order") {
     row.ids = JSON.stringify((JSON.parse(String(row.ids)) as string[]).map(id => remapId(id, ids)))
+  }
+  if (ids.size && table === "chapters" && typeof row.content === "string") {
+    row.content = remapDocumentIds(row.content, id => remapId(id, ids))
   }
   if (table === "agent_runs") {
     const run = JSON.parse(String(row.data)) as AgentRun

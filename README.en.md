@@ -11,7 +11,7 @@ Your book stays local, the model is the DeepSeek you already configured, and eve
 
 [![DSH version](https://img.shields.io/badge/DSH-%E2%89%A5%200.3.0--rc.4-4f7864?style=flat-square)](#install)
 [![Node for builds](https://img.shields.io/badge/Node-%E2%89%A5%2022.19-4f7864?style=flat-square)](https://nodejs.org)
-[![Version](https://img.shields.io/badge/version-1.0.13-a97f2b&style=flat-square)](https://github.com/elk771-alt/kuf/releases/latest)
+[![Version](https://img.shields.io/badge/version-1.0.14-a97f2b&style=flat-square)](https://github.com/elk771-alt/kuf/releases/latest)
 [![license](https://img.shields.io/badge/license-PolyForm%20Noncommercial-a97f2b?style=flat-square)](LICENSE)
 
 [Install](#install) · [First run](#first-run) · [Features](#features) · [AI and cost](#ai-and-cost) · [Screenshots](#screenshots) · [Data and backup](#data-and-backup) · [Troubleshooting](#troubleshooting) · [Development](#development) · [中文](README.md)
@@ -32,6 +32,7 @@ The three-pane writing desk in DeepSeek Harness — chapter tree, prose, and the
 Clio is a **DeepSeek Harness plugin**, not a standalone app. After installation a **Clio** entry (「起笔」 when the interface is Chinese) appears in the Harness sidebar; opening it gives you a long-form writing desk rendered inside the panel.
 
 - **Writing desk** — novels / volumes / chapters, three columns (outline · prose · AI), autosave, word counts, focus mode, adjustable typography, and two themes (rice-paper light, night-sail dark).
+- **My documents** — write long-form documents across books, then insert one into any chapter. The document and the chapter's live block stay in sync both ways; removing the block detaches the reference without deleting the document. The document editor has the same AI assistance: chat, seven writing shortcuts, ask AI about a selection, and companion suggestions when you pause. Once embedded, AI-applied edits also reach the book. Click Save to file to write a Markdown copy on your computer, or choose Save as for Markdown, plain text, or Word (`.docx`); Word and WPS can open the DOCX for further editing. The document page also includes basic formatting (font, size, paragraph style, alignment, lists and more) and a Print button that opens the system print dialog, where you can also save a PDF.
 - **One pipeline** — Overview / Material field / Writing / Review / Export, all one click apart: collect material first, or write first and break it back into the map.
 - **Material field** — an infinite canvas for ideas, scenes, excerpts and paragraphs. Order lines decide prose order, relation lines carry subplots; group and drag to consolidate.
 - **Gather from the web** — describe a topic and Clio plans Chinese and English queries, searches Bing, fetches page text, and translates foreign titles into Chinese; pick what you need and keep it in the current book's material pool. Paywalled sources are listed with a link only.
@@ -41,7 +42,7 @@ Clio is a **DeepSeek Harness plugin**, not a standalone app. After installation 
 - **Notes at hand** — chapter blueprints, characters, world settings, foreshadowing and story archives live in the left rail, edited in place without leaving the page.
 - **AI proposes, you decide** — the assistant reads your notes, works in several steps, and proposes prose and note changes; prose is reviewed paragraph by paragraph (green insertions, red deletions) and only what you keep is written into the manuscript.
 - **Local first** — manuscript, notes and conversations live in a local SQLite file; use the DeepSeek service already configured in Harness, or a local model through Ollama / LM Studio.
-- **Local files & backups** — export a book to your own folder (prose / material / full text / backups), with automatic snapshots and restorable versions; export Markdown, plain text, Fountain, Word or Obsidian.
+- **Local files & backups** — export a book to your own folder (prose / material / full text / backups); standalone documents go in `文档/` under the same root. Automatic snapshots and restorable versions are included, and you can export Markdown, plain text, Fountain, Word or Obsidian.
 - **English and Chinese** — the interface follows the Harness language (`Settings → General → Language`): the sidebar entry and every screen switch between 起笔 and Clio. Manuscripts are never translated, and the AI replies in the language you write in.
 
 ## Install
@@ -122,7 +123,7 @@ More: [shelf](https://raw.githubusercontent.com/elk771-alt/kuf/main/docs/screens
 
 - Manuscripts live in `$DSH_HOME/yanfield/yanfield.db` (plus `-wal` / `-shm`). `Settings → Data` shows the real path and can open the folder.
 - Set `YANFIELD_DB_PATH` to select a database file. If the profile's `cordis.patch.yml` sets the plugin's `dataDir`, its `yanfield.db` takes precedence.
-- In **Settings → Data → Export backup**, download a `.yanfield` file. Select books to back up their manuscripts, story notes, and AI history. A full backup also includes global settings, presets, model service configuration, and statistics.
+- In **Settings → Data → Export backup**, download a `.yanfield` file. Select books to back up their manuscripts, story notes, and AI history, plus the documents those books actually reference. A full backup also includes all standalone documents, global settings, presets, model service configuration, and statistics.
 - Use **Import backup** to preview the file and import copies. With a full backup, you can also **Restore full library**. Clio creates a `yanfield-before-restore-*.db` snapshot in the data folder first. To roll back, quit Harness, replace the current database with that snapshot, and move the current database’s matching `-wal` and `-shm` files out of the folder.
 - Full exports omit model service API keys by default. Select **Encrypt the backup and include model service API keys** to transfer keys stored in Clio. Set up Harness-managed accounts and credentials separately on the destination.
 - Before upgrading the database schema, Clio creates a full snapshot in the same folder. If the backup fails, the upgrade stops. After a successful upgrade, Clio keeps the three most recent automatic upgrade backups.

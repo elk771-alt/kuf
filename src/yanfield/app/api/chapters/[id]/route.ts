@@ -8,6 +8,7 @@ import { replaceChapterBlocks } from "@/lib/db/chapter-blocks";
 import { CHAPTER_STATUSES, pickEnum, pickFields, readBody, type FieldSpec } from "@/app/api/_lib/http";
 import { maybeAutoSnapshot } from "@/lib/files";
 import { hydrateChapterMaterials, syncChapterMaterialEdges, syncChapterMaterials } from "@/lib/db/materials";
+import { hydrateChapterDocuments, syncChapterDocuments } from "@/lib/db/documents";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,7 +25,7 @@ const CHAPTER_FIELDS: FieldSpec = {
 export const GET = handle<{ id: string }>(async (_request, { params }) => {
   const chapter = repo.getChapter(params.id);
   if (!chapter) return notFound("章节不存在");
-  const content = hydrateChapterMaterials(chapter.content);
+  const content = hydrateChapterDocuments(hydrateChapterMaterials(chapter.content));
   return ok({ ...chapter, content, wordCount: countWords(content) });
 });
 
@@ -43,6 +44,7 @@ export const PATCH = handle<{ id: string }>(async (request, { params }) => {
   }
   const contentChanged = typeof patch.content === "string";
   let savedNovelId: string | null = null;
+  let documentNovelIds: string[] = [];
   const result = tx(() => {
     const current = repo.getChapter(params.id);
     if (!current) return notFound("章节不存在");
@@ -55,6 +57,10 @@ export const PATCH = handle<{ id: string }>(async (request, { params }) => {
       // 联动素材块：先把块内正文回写素材，章节自有段落不受影响。
       syncChapterMaterials(patch.content as string);
       syncChapterMaterialEdges(params.id, patch.content as string);
+      // 联动文档：章节里改过的正文回写文档，再刷新所有嵌入同一篇文档的章节。
+      const syncedDocuments = syncChapterDocuments(patch.content as string, params.id);
+      patch.content = syncedDocuments.html;
+      documentNovelIds = syncedDocuments.affectedNovelIds;
       // 正文原样落库（编辑器负责带 ID），投影用派生 ID 建；字数以服务端为准。
       blocks = blocksWithIds(patch.content as string);
       patch.wordCount = countWords(patch.content as string);
@@ -73,8 +79,10 @@ export const PATCH = handle<{ id: string }>(async (request, { params }) => {
   });
   // 快照放在事务外：VACUUM INTO 不能在事务里执行；失败静默，不打断保存。
   if (contentChanged && savedNovelId) {
-    const novel = repo.getNovel(savedNovelId);
-    if (novel) void maybeAutoSnapshot(novel);
+    for (const novelId of new Set([savedNovelId, ...documentNovelIds])) {
+      const novel = repo.getNovel(novelId);
+      if (novel) void maybeAutoSnapshot(novel);
+    }
   }
   return result;
 });

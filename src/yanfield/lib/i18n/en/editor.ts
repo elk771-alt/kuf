@@ -700,7 +700,7 @@ export const editor: Record<string, TranslateValue> = {
   "打印准备失败": "Could not prepare the print view",
   "浏览器拦截了新窗口": "The browser blocked the new window",
   "会按书稿版式打开一个打印窗口：A4、正文宋体、段落首行缩进。在系统打印对话框里选「存储为 PDF」即可。": "Opens a print window in book layout: A4, serif body, first-line indent. Choose \"Save as PDF\" in the system print dialog.",
-  "电子稿先从这里出：Markdown / 纯文本 / Fountain 剧本，或者直接打印成 PDF。格式化电子书（EPUB、docx）在下一期。": "Manuscripts come from here: Markdown, plain text, Fountain screenplay, or print to PDF. EPUB and docx come next.",
+  "电子稿先从这里出：Markdown / 纯文本 / Fountain 剧本 / Word 文档，或者直接打印成 PDF。EPUB 在下一期。": "Manuscripts come from here: Markdown, plain text, Fountain screenplay, Word documents, or print to PDF. EPUB comes next.",
   "写入 Obsidian": "Write to Obsidian",
   "写入库": "Write to vault",
   "写入中…": "Writing…",

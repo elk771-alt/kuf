@@ -58,6 +58,7 @@ SQLite, default `$DSH_HOME/yanfield/yanfield.db`; override with `YANFIELD_DB_PAT
 | Table | Contents |
 | --- | --- |
 | `novels` / `volumes` / `chapters` | novels, volumes, chapters (prose as HTML) |
+| `documents` | standalone long-form text; chapters reference it with a `data-document-id` live block, and saves hydrate the chapter from the document's text |
 | `novel_outlines` / `volume_outlines` / `chapter_blueprints` | three-level outline and blueprints |
 | `characters` / `world_settings` / `foreshadows` | notes |
 | `story_archives` | summaries, states, changes, timeline, conflicts |

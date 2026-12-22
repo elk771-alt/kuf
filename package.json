@@ -1,6 +1,6 @@
 {
   "name": "dsh-clio",
-  "version": "1.0.13",
+  "version": "1.0.14",
   "description": "起笔 Clio — DeepSeek Harness 里的中文长文写作台：素材场、伴写、文风档案、知识库、多文体模板与排版输出。",
   "type": "module",
   "main": "./dist/host.js",
@@ -58,9 +58,9 @@
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
-    "check": "node scripts/check.mjs && node scripts/check-i18n.mjs && node scripts/type-check.mjs && node scripts/blocks-check.mjs && node scripts/mindmap-check.mjs",
+    "check": "node scripts/check.mjs && node scripts/check-i18n.mjs && node scripts/type-check.mjs && node scripts/blocks-check.mjs && node scripts/mindmap-check.mjs && node scripts/navigation-check.mjs",
     "smoke": "node scripts/smoke.mjs",
-    "test": "node scripts/build.mjs && node scripts/check.mjs && node scripts/check-i18n.mjs && node scripts/type-check.mjs && node scripts/blocks-check.mjs && node scripts/mindmap-check.mjs && node scripts/smoke.mjs",
+    "test": "node scripts/build.mjs && node scripts/check.mjs && node scripts/check-i18n.mjs && node scripts/type-check.mjs && node scripts/blocks-check.mjs && node scripts/mindmap-check.mjs && node scripts/navigation-check.mjs && node scripts/smoke.mjs",
     "reinstall": "node scripts/reinstall.mjs",
     "build:site": "node scripts/build-site.mjs",
     "check:site": "node scripts/check-site.mjs",
@@ -72,6 +72,8 @@
     "@tiptap/extension-character-count": "^3.32.2",
     "@tiptap/extension-highlight": "^3.32.2",
     "@tiptap/extension-placeholder": "^3.32.2",
+    "@tiptap/extension-text-align": "^3.33.1",
+    "@tiptap/extension-text-style": "^3.33.1",
     "@tiptap/extension-typography": "^3.32.2",
     "@tiptap/react": "^3.32.2",
     "@tiptap/starter-kit": "^3.32.2",

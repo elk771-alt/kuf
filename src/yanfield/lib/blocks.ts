@@ -12,7 +12,7 @@
 
 /** 可能出现在正文顶层的块级标签。 */
 const BLOCK_TAGS = new Set([
-  "p", "h1", "h2", "h3", "h4", "h5", "h6",
+  "p", "h1", "h2", "h3", "h4", "h5", "h6", "section",
   "blockquote", "ul", "ol", "pre", "hr", "figure", "table", "div",
 ]);
 

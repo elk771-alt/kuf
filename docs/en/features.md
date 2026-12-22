@@ -10,7 +10,18 @@ Everything the Yanfield plugin can do, by area. The interface follows the Harnes
 - Drag a card to reorder the shelf; the order is saved on drop and the sort switches to **Custom order**. While a search or filter is active, dropping only changes the relative position of the visible books.
 - Right-click a card, or use its **More actions** menu: continue writing, book overview, edit details, open book folder, export Markdown, delete (with confirmation).
 
-## 2. Novel overview
+## 2. My documents
+
+- Switch between **My shelf** and **My documents** at the top of the shelf, or open **Documents** from the left rail. Documents are saved independently of books, sorted by last edit, and save automatically.
+- On a document page, click **Insert into book**, then choose the book, chapter, and position (start of chapter, end of chapter, or after a specific paragraph). A live block titled **Document** appears in the chapter.
+- The document and its live blocks stay in sync both ways: editing the document updates every chapter that embeds it, and editing the block in any chapter writes back to the document and updates the other chapters.
+- Removing the live block from a chapter only detaches the reference; it does not delete the document. A document still used in a chapter cannot be deleted until its live blocks are removed.
+- A book backup includes the documents it actually references, once per document even when several chapters embed it. A full backup includes all standalone documents. Importing a book copy copies its documents and rewrites chapter references; the source book and document are unchanged.
+- The document editor has its own AI writing assistance. Open **AI assistant** on the right to chat, or use the seven shortcuts: Continue, Expand, Polish, De-AI the Prose, Diagnose, Plot Planning, and Outline. After selecting text in the document, you can ask AI about it, replace the selection, insert at the cursor, or append to the end. Pause writing and a companion suggestion appears after the caret; press Tab to accept or Esc to dismiss. Switch it on or off from the **Companion** button at the top of the document page, the AI panel toggle, or Alt+B. Document AI uses the current document and selected text as context, so you do not need to insert the document into a book first. Results are written only after you confirm them, and embedded document blocks still sync normally.
+- **Save to file** first saves the current document to the database, then writes a readable Markdown copy to `<local files root>/文档/标题-短ID.md` with its title and metadata. **Save as** downloads the document as Markdown, plain text, or Word (`.docx`). The DOCX keeps the current heading levels, bold, italic, underline, strikethrough, highlight, font, font size, alignment, lists, and quotes, and opens for further editing in Word or WPS. Change the local files root in Settings → Local files. These files are copies only: the database remains the source of truth, and edits to the files are never read back.
+- The formatting bar above the text can switch between body text and Headings 1–3, choose fonts such as SimSun, SimHei, KaiTi, FangSong, and Microsoft YaHei plus common sizes, and apply bold, italic, underline, strikethrough, highlight, alignment, lists, quotes, dividers, clear formatting, undo, and redo. **Print** opens an A4 print window in the system print dialog, where you can also save a PDF.
+
+## 3. Novel overview
 
 - Header with title, genre, status and a shortcut into the writing desk.
 - Stats: total words, volumes, chapters, today's words, archive coverage.
@@ -19,7 +30,7 @@ Everything the Yanfield plugin can do, by area. The interface follows the Harnes
 - Writing goal: target words, daily target, completion.
 - Story archive summary: latest archive, stale, pending extraction.
 
-## 3. Writing desk
+## 4. Writing desk
 
 Three columns:
 
@@ -47,7 +58,7 @@ Writing features:
 - Menus, dialogs, and narrow-window drawers use brief opening and closing transitions. Turn off interface motion in the editor settings or reduce motion in your system settings.
 - Returning to a chapter in the workbench restores its caret and scroll position. Switching chapters starts a fresh undo history.
 
-## 4. Notes
+## 5. Notes
 
 - **Outline**: book outline, volume outlines, chapter blueprints (goal, conflict, emotional arc, scene beats, plot points, hooks, target words, suspense level, and twist level).
 - The blueprint list shows the saved suspense level, twist level, and summary. AI proposals are marked **Pending review**. Applying or undoing a proposal updates the list and the count of filled blueprints.
@@ -58,14 +69,14 @@ Writing features:
 - **Story archive**: chapter summary, character states, setting changes, ledger, timeline, unresolved conflicts; marked stale after prose edits, manual corrections are kept on re-extraction.
 - **Visibility rules**: notes stay hidden from the AI before their reveal chapter; turning off "AI visibility" hides them even from explicit `@` references.
 
-## 5. Import and export
+## 6. Import and export
 
 - **Import TXT**: detects headings such as "Chapter 12", "Chapter Twelve", "Chapter IV", "Volume Two: The Sea", "Prologue" and "Epilogue" (Chinese 第X章 / 卷 and `1、` numbering also work), previews the chapters, then writes them; about 2000 chapters per import.
 - **Export**: whole novel or a single chapter as Markdown / TXT.
 - **Export backup**: in Settings → Data, export one, several, or all books. Book backups include outlines, story notes and their order, archives, conversations, and pending changes. A full backup also includes global settings, presets, model service configuration, and writing statistics. Set a password to transfer API keys stored in Yanfield.
 - **Import backup**: preview the file and select books to import as copies. A full backup can also replace your current library and settings. Yanfield saves a database snapshot in the data folder before replacing them.
 
-## 6. AI assistant
+## 7. AI assistant
 
 Panel layout:
 
@@ -121,7 +132,7 @@ Review flow:
 
 When prose is selected, a revision replaces only the selected text in the current chapter. You can also quote a unique passage to request a local edit and keep the surrounding text and formatting. Automatically suggested note changes start unchecked, with a quotation for each suggested field. If the quotation is already in the saved chapter, you can apply the note on its own. If the quotation appears only in the draft, keep the cited passage first or apply the prose and note together. You can request separate edits to personality, speech style, and long-term goals.
 
-## 7. Settings
+## 8. Settings
 
 - **Model services** syncs the DSH model catalog, groups default-model options by route, and lets you check your DeepSeek balance. LM Studio, vLLM, and llama.cpp connect through a [custom DSH model route](ai-and-cost.md).
 - **Prompt presets**: opens to custom presets. View or duplicate built-in templates and manage your own prompts for specific shortcuts and editor panels.
@@ -132,7 +143,7 @@ When prose is selected, a revision replaces only the selected text in the curren
 - **Data**: database path, open folder, copy path, export everything, import TXT, danger zone (regenerate sample novel).
 - **About**: version, repository, docs, issues, build time, license, stack, credits.
 
-## 8. Shortcuts
+## 9. Shortcuts
 
 | Shortcut | Action |
 | --- | --- |
@@ -146,7 +157,7 @@ When prose is selected, a revision replaces only the selected text in the curren
 | `Shift + Enter` | Newline in the AI input |
 | `Esc` | Close overlay / leave immersive mode |
 
-## 9. Known limits
+## 10. Known limits
 
 - Only DeepSeek official API and the DeepSeek service configured in Harness are supported; no third-party gateways.
 - The offline demo model only produces template text and cannot really perform multi-step edits.

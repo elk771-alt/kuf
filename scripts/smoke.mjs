@@ -99,6 +99,24 @@ assert.equal(registeredRoutes[0].path, "/clio")
 assert.equal(registeredRoutes[0].auth, "required")
 let handler = host.createHttpHandler()
 
+function readStoredZip(buffer) {
+  const entries = new Map()
+  let position = 0
+  while (position + 30 <= buffer.length && buffer.readUInt32LE(position) === 0x04034b50) {
+    const method = buffer.readUInt16LE(position + 8)
+    const size = buffer.readUInt32LE(position + 18)
+    const nameLength = buffer.readUInt16LE(position + 26)
+    const extraLength = buffer.readUInt16LE(position + 28)
+    const start = position + 30 + nameLength + extraLength
+    assert.equal(method, 0, "docx 测试读取器只接受不压缩的 OOXML 条目")
+    assert.ok(start + size <= buffer.length, "OOXML 条目不应超出 ZIP 末尾")
+    const name = buffer.subarray(position + 30, position + 30 + nameLength).toString("utf8")
+    entries.set(name, buffer.subarray(start, start + size))
+    position = start + size
+  }
+  return entries
+}
+
 function call(method, url, body, requestHeaders = body ? { "content-type": "application/json" } : {}) {
   const req = Readable.from(body ? [Buffer.from(body)] : [])
   req.method = method
@@ -193,6 +211,180 @@ try {
   assert.equal((await api("PATCH", `/materials/${material.id}`, { content: `<section data-material-id="x"></section>` })).status, 400)
   assert.equal((await api("DELETE", `/materials/${material.id}`)).status, 200)
   assert.equal((await api("GET", `/materials/${material.id}`)).status, 404)
+
+  // 独立文档：文档 ↔ 章节联动块双向同步，嵌入保护，重复嵌入与块投影
+  const blankDocument = await api("POST", "/documents", {})
+  assert.equal(blankDocument.status, 200, blankDocument.body)
+  assert.equal(blankDocument.data.title, "未命名文档", "新建文档按钮发送空对象时应创建默认标题的文档")
+  assert.equal(blankDocument.data.content, "")
+  assert.equal((await api("DELETE", `/documents/${blankDocument.data.id}`)).status, 200)
+
+  const standalone = await api("POST", "/documents", {
+    title: "独立文档联动",
+    content: `<p data-block-id="stale-id">文档原句</p><p>文档第二段</p>`,
+  })
+  assert.equal(standalone.status, 200, standalone.body)
+  const documentFile = standalone.data
+  assert.equal(documentFile.embedCount, 0)
+  assert.doesNotMatch(documentFile.content, /data-block-id/, "独立文档不保留章节块 ID")
+  const documentList = await api("GET", "/documents")
+  assert.equal(documentList.status, 200)
+  const listedDocument = documentList.data.items.find(item => item.id === documentFile.id)
+  assert.ok(listedDocument, "文档列表应包含新建文档")
+  assert.equal(listedDocument.preview, "文档原句 文档第二段")
+  assert.equal(listedDocument.content, undefined, "列表不该回传整篇正文")
+  assert.equal((await api("POST", "/documents", { content: `<section data-document-id="x"></section>` })).status, 400)
+  assert.equal((await api("PATCH", `/documents/${documentFile.id}`, { content: `<section data-document-id="x"></section>` })).status, 400)
+  assert.equal((await api("GET", "/documents/doc_missing")).status, 404)
+
+  // 独立文档 AI：不依赖作品/章节，流式上下文来自文档与选中的文字，结果不自动写回。
+  let documentAiPrompt = ""
+  scriptedReplies.push(async (messages) => {
+    documentAiPrompt = JSON.stringify(messages)
+    return { reply: "续写只有文档才知道的后话。" }
+  })
+  const documentAiStream = await call("POST", `/clio/api/documents/${documentFile.id}/ai`, JSON.stringify({
+    mode: "continue",
+    instruction: "接着写这段",
+    documentTitle: "独立文档联动",
+    documentText: "<p>未保存的文档最新段落</p>",
+    history: [{ role: "user", content: "上一轮对话" }, { role: "assistant", content: "上一轮回复" }],
+  }))
+  assert.equal(documentAiStream.status, 200, documentAiStream.body)
+  const documentAiEvents = documentAiStream.body.split(/\r?\n/).filter((line) => line.startsWith("data: ")).map((line) => JSON.parse(line.slice(6)))
+  assert.ok(documentAiEvents.some((event) => event.type === "meta" && event.feature === "continue"), "文档 AI 必须返回同样的 meta 流事件")
+  assert.ok(documentAiEvents.some((event) => event.type === "delta" && event.text.includes("文档才知道的后话")), "文档 AI 必须流式返回正文")
+  assert.ok(documentAiEvents.some((event) => event.type === "done"), "文档 AI 应以 done 结束")
+  assert.match(documentAiPrompt, /未保存的文档最新段落/, "文档 AI 应读取当前编辑器文本而不是数据库旧稿")
+  assert.match(documentAiPrompt, /上一轮对话/, "文档 AI 应带入已有对话")
+  assert.equal((await api("GET", `/documents/${documentFile.id}`)).data.content, documentFile.content, "AI 结果必须由用户确认后才写入文档")
+  for (const [mode, selection] of [
+    ["chat", ""], ["expand", "文档原句"], ["polish", "文档原句"], ["deai", "文档原句"],
+    ["diagnose", ""], ["plot", ""], ["outline", ""],
+  ]) {
+    scriptedReplies.push({ reply: `${mode} result` })
+    const response = await call("POST", `/clio/api/documents/${documentFile.id}/ai`, JSON.stringify({
+      mode, instruction: `${mode} task`, selection, documentText: "<p>一段需要协助的正文</p>",
+    }))
+    assert.equal(response.status, 200, `${mode}: ${response.body}`)
+    assert.ok(response.body.includes(`${mode} result`), `${mode} 模式应返回 AI 结果`)
+  }
+  assert.equal((await call("POST", `/clio/api/documents/${documentFile.id}/ai`, JSON.stringify({
+    mode: "chat", instruction: " ", documentText: documentFile.content,
+  }))).status, 400, "空对话应被拒绝")
+  assert.equal((await call("POST", `/clio/api/documents/${documentFile.id}/ai`, JSON.stringify({
+    mode: "polish", instruction: "润色", documentText: documentFile.content,
+  }))).status, 400, "润色任务必须带选中文字")
+  assert.equal((await call("POST", `/clio/api/documents/doc_missing/ai`, JSON.stringify({
+    mode: "chat", instruction: "hello",
+  }))).status, 404)
+  assert.equal((await call("POST", `/clio/api/documents/${documentFile.id}/ai`, JSON.stringify({
+    mode: "chat", instruction: "x".repeat(13000),
+  }))).status, 400, "过长指令应被拒绝")
+  scriptedReplies.push({ reply: "下一句只属于这篇文档。" })
+  const documentCompleted = await call("POST", `/clio/api/documents/${documentFile.id}/ai/complete`, JSON.stringify({
+    tail: "光标前已经写下的文档正文。", maxChars: 120, style: "terse", customStyle: "",
+  }))
+  assert.equal(documentCompleted.status, 200, documentCompleted.body)
+  assert.equal(JSON.parse(documentCompleted.body).text, "下一句只属于这篇文档。")
+  assert.equal((await call("POST", `/clio/api/documents/${documentFile.id}/ai/complete`, JSON.stringify({ tail: "短" }))).status, 400)
+  assert.equal((await call("POST", "/clio/api/documents/doc_missing/ai/complete", JSON.stringify({ tail: "光标前已经写下的文档正文。" }))).status, 404)
+
+  const documentChapterA = (await api("POST", "/chapters", {
+    novelId: novel.id, title: "独立文档联动甲", content: "<p>甲章开头</p><p>甲章结尾</p>",
+  })).data
+  const documentBlocksA = await api("GET", `/chapters/${documentChapterA.id}/blocks`)
+  assert.equal(documentBlocksA.status, 200)
+  assert.deepEqual(documentBlocksA.data.blocks.map(block => block.preview), ["甲章开头", "甲章结尾"])
+  const insertedAfter = await api("POST", `/chapters/${documentChapterA.id}/documents`, {
+    documentId: documentFile.id, position: "after", afterBlockId: documentBlocksA.data.blocks[0].id,
+    expectedUpdatedAt: documentBlocksA.data.updatedAt,
+  })
+  assert.equal(insertedAfter.status, 200, insertedAfter.body)
+  assert.equal(insertedAfter.data.document.embedCount, 1, "插入接口应返回最新嵌入数")
+  const insertedBlocks = await api("GET", `/chapters/${documentChapterA.id}/blocks`)
+  assert.deepEqual(insertedBlocks.data.blocks.map(block => block.type), ["p", "section", "p"])
+  assert.deepEqual(insertedBlocks.data.blocks.map(block => block.preview), ["甲章开头", "文档原句文档第二段", "甲章结尾"])
+  const documentBlockId = insertedBlocks.data.blocks[1].id
+  assert.ok(documentBlockId, "文档联动块必须有可投影的稳定 ID")
+
+  const documentChapterB = (await api("POST", "/chapters", {
+    novelId: novel.id, title: "独立文档联动乙", content: "<p>乙章开头</p><p>乙章结尾</p>",
+  })).data
+  const insertedStart = await api("POST", `/chapters/${documentChapterB.id}/documents`, {
+    documentId: documentFile.id, position: "start", expectedUpdatedAt: documentChapterB.updatedAt,
+  })
+  assert.equal(insertedStart.status, 200, insertedStart.body)
+  assert.equal(insertedStart.data.document.embedCount, 2)
+  assert.ok(insertedStart.data.chapter.content.startsWith("<section"), "章首插入应位于正文最前")
+  assert.equal((await api("POST", `/chapters/${documentChapterB.id}/documents`, {
+    documentId: documentFile.id, position: "middle", expectedUpdatedAt: insertedStart.data.chapter.updatedAt,
+  })).status, 400)
+  assert.equal((await api("POST", `/chapters/${documentChapterB.id}/documents`, {
+    documentId: documentFile.id, position: "after", afterBlockId: "block_missing",
+    expectedUpdatedAt: insertedStart.data.chapter.updatedAt,
+  })).status, 409)
+
+  const linkedA = await api("GET", `/chapters/${documentChapterA.id}`)
+  assert.equal(linkedA.status, 200)
+  assert.ok(linkedA.data.content.indexOf("甲章开头") < linkedA.data.content.indexOf("文档原句"))
+  assert.ok(linkedA.data.content.indexOf("文档原句") < linkedA.data.content.indexOf("甲章结尾"))
+  assert.ok(linkedA.data.content.includes(`data-document-id="${documentFile.id}"`))
+  const editedInChapter = await api("PATCH", `/chapters/${documentChapterA.id}`, {
+    content: linkedA.data.content.replace("文档原句", "甲章里改的句子"),
+    expectedUpdatedAt: linkedA.data.updatedAt,
+  })
+  assert.equal(editedInChapter.status, 200, editedInChapter.body)
+  const afterChapterEdit = await api("GET", `/documents/${documentFile.id}`)
+  assert.match(afterChapterEdit.data.content, /甲章里改的句子/, "章节修改应回写文档")
+  assert.doesNotMatch(afterChapterEdit.data.content, /文档原句/)
+  const linkedBAfterChapterEdit = await api("GET", `/chapters/${documentChapterB.id}`)
+  assert.match(linkedBAfterChapterEdit.data.content, /甲章里改的句子/, "同文档的其他嵌入章节应同步")
+
+  const docEdited = await api("PATCH", `/documents/${documentFile.id}`, {
+    content: "<p>文档第二版</p>", expectedUpdatedAt: afterChapterEdit.data.updatedAt,
+  })
+  assert.equal(docEdited.status, 200, docEdited.body)
+  assert.equal(docEdited.data.embedCount, 2)
+  const linkedAAfterDocEdit = await api("GET", `/chapters/${documentChapterA.id}`)
+  const linkedBAfterDocEdit = await api("GET", `/chapters/${documentChapterB.id}`)
+  assert.match(linkedAAfterDocEdit.data.content, /文档第二版/, "文档修改应同步到章节甲")
+  assert.match(linkedBAfterDocEdit.data.content, /文档第二版/, "文档修改应同步到章节乙")
+  assert.doesNotMatch(linkedAAfterDocEdit.data.content, /甲章里改的句子/)
+  const staleDocEdit = await api("PATCH", `/documents/${documentFile.id}`, {
+    content: "<p>过期的草稿</p>", expectedUpdatedAt: afterChapterEdit.data.updatedAt,
+  })
+  assert.equal(staleDocEdit.status, 409, "独立文档保存必须校验时间戳")
+  const blocksAfterEdits = await api("GET", `/chapters/${documentChapterA.id}/blocks`)
+  assert.equal(blocksAfterEdits.data.blocks[1].id, documentBlockId, "文档同步后联动块 ID 应保持稳定")
+
+  const embeddedTwice = await api("POST", `/chapters/${documentChapterA.id}/documents`, {
+    documentId: documentFile.id, position: "end", expectedUpdatedAt: linkedAAfterDocEdit.data.updatedAt,
+  })
+  assert.equal(embeddedTwice.status, 200, embeddedTwice.body)
+  assert.equal(embeddedTwice.data.document.embedCount, 2, "同一章重复嵌入仍只算一章")
+  const docThird = await api("PATCH", `/documents/${documentFile.id}`, {
+    content: "<p>文档第三版</p>", expectedUpdatedAt: docEdited.data.updatedAt,
+  })
+  assert.equal(docThird.status, 200, docThird.body)
+  const twiceReader = await api("GET", `/chapters/${documentChapterA.id}`)
+  assert.equal(twiceReader.data.content.split("文档第三版").length - 1, 2, "同一章的每个联动块都要刷新")
+  assert.equal((await api("DELETE", `/documents/${documentFile.id}`)).status, 409, "正文仍有联动块时不得删除文档")
+  const clearA = await api("PATCH", `/chapters/${documentChapterA.id}`, {
+    content: "<p>甲章自有收尾</p>", expectedUpdatedAt: twiceReader.data.updatedAt,
+  })
+  assert.equal(clearA.status, 200, clearA.body)
+  assert.equal((await api("GET", `/documents/${documentFile.id}`)).data.embedCount, 1)
+  assert.equal((await api("GET", `/documents/${documentFile.id}`)).status, 200, "移除章节引用不会删除文档")
+  const latestB = await api("GET", `/chapters/${documentChapterB.id}`)
+  const clearB = await api("PATCH", `/chapters/${documentChapterB.id}`, {
+    content: "<p>乙章自有收尾</p>", expectedUpdatedAt: latestB.data.updatedAt,
+  })
+  assert.equal(clearB.status, 200, clearB.body)
+  assert.equal((await api("GET", `/documents/${documentFile.id}`)).data.embedCount, 0)
+  assert.equal((await api("DELETE", `/documents/${documentFile.id}`)).status, 200)
+  assert.equal((await api("GET", `/documents/${documentFile.id}`)).status, 404)
+
   const blocks0 = await api("GET", `/chapters/${syncedChapter.id}/blocks`)
   assert.equal(blocks0.status, 200)
   assert.deepEqual(blocks0.data.blocks.map(block => block.preview), ["第一段", "第二段", "第三段"])
@@ -350,6 +542,72 @@ try {
   assert.ok(exported.files.includes("素材/素材.md"), "应导出素材汇总")
   assert.ok(exported.files.includes("导出/整本.md"), "应导出整本")
   assert.ok(existsSync(path.join(folderDir, "导出", "整本.md")), "整本文件应真实落盘")
+
+  // 独立文档文件：存到共享根目录的「文档」，并支持下载 Markdown / 纯文本。
+  const fileDocument = await api("POST", "/documents", {
+    title: "文件存储与导出 测试",
+    content: '<p>文件里的<strong>第一段</strong></p><p style="text-align: center"><span style="font-family: SimSun, Songti SC, serif; font-size: 14pt">居中宋体段落</span></p><p>Second paragraph.</p>',
+  })
+  assert.equal(fileDocument.status, 200, fileDocument.body)
+  const storedDocument = await call("POST", `/clio/api/documents/${fileDocument.data.id}/file`)
+  assert.equal(storedDocument.status, 200, storedDocument.body)
+  const storedResult = JSON.parse(storedDocument.body)
+  assert.equal(storedResult.dir, path.join(folderRoot, "文档"), "文档存到用户设定的本地文件根目录下")
+  assert.equal(storedResult.words, fileDocument.data.wordCount)
+  const shortDocumentId = fileDocument.data.id.replace(/^doc_/, "").replace(/[^a-zA-Z0-9]/g, "").slice(0, 8)
+  assert.equal(path.basename(storedResult.file), `文件存储与导出 测试-${shortDocumentId}.md`)
+  assert.ok(existsSync(storedResult.file), "存到文件必须真实落盘")
+  const storedText = await readFile(storedResult.file, "utf8")
+  assert.match(storedText, /^---\n/, "本地副本应带可读元数据")
+  assert.match(storedText, /^title: "文件存储与导出 测试"$/m)
+  assert.match(storedText, /^# 文件存储与导出 测试$/m)
+  assert.match(storedText, /\*\*第一段\*\*/)
+  assert.match(storedText, /Second paragraph\./)
+  const storedAgain = JSON.parse((await call("POST", `/clio/api/documents/${fileDocument.data.id}/file`)).body)
+  assert.equal(storedAgain.file, storedResult.file, "同一文档重复存储应覆盖同一副本，不创建重复文件")
+  const documentAfterStore = await api("GET", `/documents/${fileDocument.data.id}`)
+  assert.equal(documentAfterStore.data.content, fileDocument.data.content, "存储文件不能改写数据库正文")
+  assert.equal(documentAfterStore.data.updatedAt, fileDocument.data.updatedAt, "存储文件不应改动文档版本")
+
+  const documentMd = await call("GET", `/clio/api/documents/${fileDocument.data.id}/export?format=md`)
+  assert.equal(documentMd.status, 200, documentMd.body)
+  assert.match(String(documentMd.headers["content-type"]), /^text\/markdown/)
+  assert.match(String(documentMd.headers["content-disposition"]), /^attachment;/)
+  assert.match(documentMd.body, /^# 文件存储与导出 测试\n\n/)
+  assert.match(documentMd.body, /\*\*第一段\*\*/)
+  const documentTxt = await call("GET", `/clio/api/documents/${fileDocument.data.id}/export?format=txt`)
+  assert.equal(documentTxt.status, 200, documentTxt.body)
+  assert.match(String(documentTxt.headers["content-type"]), /^text\/plain/)
+  assert.match(String(documentTxt.headers["content-disposition"]), /^attachment;/)
+  assert.ok(documentTxt.body.startsWith("文件存储与导出 测试\n\n"), "纯文本下载应以标题开头")
+  assert.ok(documentTxt.body.includes("Second paragraph."))
+  assert.doesNotMatch(documentTxt.body, /<\/?(p|strong)>/, "纯文本不能残留 HTML 标签")
+  const documentMissingExport = await call("GET", "/clio/api/documents/doc_missing/export?format=md")
+  assert.equal(documentMissingExport.status, 404)
+  const documentDocx = await call("GET", `/clio/api/documents/${fileDocument.data.id}/export?format=docx`)
+  assert.equal(documentDocx.status, 200, documentDocx.body)
+  assert.match(String(documentDocx.headers["content-type"]), /^application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document$/)
+  assert.match(String(documentDocx.headers["content-disposition"]), /^attachment;.*filename\*=UTF-8''.*\.docx/i)
+  const docxEntries = readStoredZip(documentDocx.buffer)
+  assert.ok(docxEntries.has("[Content_Types].xml"), "Word 文档应有 content types")
+  assert.ok(docxEntries.has("_rels/.rels"), "Word 文档应有根关系")
+  const docXml = docxEntries.get("word/document.xml")?.toString("utf8") ?? ""
+  assert.match(docXml, /<w:document\b/, "Word 文档应有主文档 XML")
+  assert.ok(docXml.includes("居中宋体段落"), "Word 文档应保留正文文字")
+  assert.ok(docXml.includes('w:eastAsia="宋体"'), "Word 文档应写入所选字体")
+  assert.ok(docXml.includes('<w:sz w:val="28"/>'), "Word 文档应写入所选字号（14pt）")
+  assert.ok(docXml.includes('<w:jc w:val="center"/>'), "Word 文档应写入段落对齐")
+  assert.ok(docXml.includes("<w:b/>"), "Word 文档应写入粗体格式")
+  if (process.platform === "darwin") {
+    const docxSample = path.join(dir, "document-formatting-test.docx")
+    await writeFile(docxSample, documentDocx.buffer)
+    const converted = spawnSync("textutil", ["-convert", "txt", "-stdout", docxSample], { encoding: "utf8" })
+    assert.equal(converted.status, 0, converted.stderr || "macOS 无法读取生成的 DOCX")
+    assert.ok(converted.stdout.includes("居中宋体段落"), "macOS 的 Word 文档读取器应能读回正文")
+  }
+  assert.equal((await call("GET", `/clio/api/documents/${fileDocument.data.id}/export?format=pdf`)).status, 400, "不支持的文档导出格式应被拒绝")
+  assert.equal((await call("POST", "/clio/api/documents/doc_missing/file")).status, 404)
+  assert.equal((await api("DELETE", `/documents/${fileDocument.data.id}`)).status, 200)
 
   const backup = await call("POST", `/clio/api/novels/${novel.id}/backup`)
   assert.equal(backup.status, 200, backup.body)

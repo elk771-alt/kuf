@@ -17,6 +17,8 @@ const BLOCK_NODE_TYPES = [
   "orderedList",
   "codeBlock",
   "horizontalRule",
+  "materialBlock",
+  "documentBlock",
 ];
 
 function withMissingIds(state: EditorState) {

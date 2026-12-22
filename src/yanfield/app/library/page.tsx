@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { BookOpenText, Plus, RotateCcw, TriangleAlert } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { WorkspaceTabs } from "@/components/library/WorkspaceTabs";
 import { Button, ConfirmDialog, EmptyState, useToast } from "@/components/ui/kit";
 import { apiDelete, apiGet, apiPost, notifyDataChanged, useApi, useDataChanged } from "@/lib/client/api";
 import { formatWords } from "@/lib/ui/cn";
@@ -179,6 +180,7 @@ export default function LibraryPage() {
   return (
     <AppShell active="library">
       <div className="yf-library-body mx-auto w-full max-w-6xl px-4 py-6 md:px-8 md:py-8">
+        <WorkspaceTabs active="library" />
         <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink-3">Library</p>

@@ -5,10 +5,11 @@ import path from "node:path";
 import { exec, get, getDbPath, nowIso, parseJson, run, toJson, tx } from "@/lib/db";
 import { getGraph } from "@/lib/db/graph";
 import { blocksWithIds, toBlockRows } from "@/lib/blocks";
-import type { Chapter, Novel } from "@/lib/types";
+import type { Chapter, DocumentFile, Novel } from "@/lib/types";
 import * as repo from "@/lib/repo";
 import { replaceChapterBlocks } from "@/lib/db/chapter-blocks";
 import { countWords } from "@/app/api/_lib/text";
+import { documentMarkdown } from "@/app/api/_lib/export";
 
 export interface FileSettings {
   root: string;
@@ -146,6 +147,41 @@ export async function exportBookToFolder(novel: Novel, chapters: Chapter[]): Pro
   files.push(`导出/${bookName}`);
 
   return { dir, files, words };
+}
+
+/** 「我的文档」的本地副本目录：共用设置里的根目录，放在「文档」子目录下。 */
+export function documentDirFor(root = getFileSettings().root): string {
+  return path.join(root, "文档");
+}
+
+export interface DocumentFileWriteResult {
+  dir: string;
+  file: string;
+  words: number;
+}
+
+/**
+ * 把一篇独立文档写成可读的 Markdown 副本。
+ * 文件名带文档 ID 尾段，避免两篇同名文档互相覆盖；标题改名后会另写一个新文件。
+ * 数据库仍是唯一真相源，这个文件只做存储/备份，不会反向读取。
+ */
+export async function storeDocumentFile(document: DocumentFile): Promise<DocumentFileWriteResult> {
+  const dir = documentDirFor();
+  await mkdir(dir, { recursive: true });
+  const title = document.title.replace(/\s+/g, " ").trim() || "未命名文档";
+  const idSuffix = document.id.replace(/^doc_/, "").replace(/[^a-zA-Z0-9]/g, "").slice(0, 8) || "document";
+  const file = path.join(dir, `${safeName(title)}-${idSuffix}.md`);
+  const frontmatter = [
+    "---",
+    `id: ${JSON.stringify(document.id)}`,
+    `title: ${JSON.stringify(title)}`,
+    `words: ${document.wordCount}`,
+    `updated: ${JSON.stringify(document.updatedAt)}`,
+    "---",
+    "",
+  ].join("\n");
+  await writeFile(file, `${frontmatter}${documentMarkdown({ title, content: document.content })}`, "utf8");
+  return { dir, file, words: document.wordCount };
 }
 
 

@@ -21,6 +21,24 @@ export async function checkBackups({ call, api, dbPath, novelId, chapter, qaVolu
   assert.equal((await api("POST", "/codex-order", {
     novelId, group: "characters", id: a.id, anchor: b.id, after: true,
   })).status, 200)
+  const standaloneBackupDocument = (await api("POST", "/documents", {
+    title: "Backup standalone document", content: "<p>Only full backups include this.</p>",
+  })).data
+  const linkedBackupDocument = (await api("POST", "/documents", {
+    title: "Backup linked document", content: "<p>Linked original text.</p><p>Second paragraph.</p>",
+  })).data
+  const linkedDocumentChapter = (await api("POST", "/chapters", {
+    novelId, title: "Backup document host", content: "<p>Host paragraph.</p>",
+  })).data
+  const linkedDocumentOtherChapter = (await api("POST", "/chapters", {
+    novelId: other.id, title: "Backup document host other", content: "<p>Other host paragraph.</p>",
+  })).data
+  assert.equal((await api("POST", `/chapters/${linkedDocumentChapter.id}/documents`, {
+    documentId: linkedBackupDocument.id, position: "start",
+  })).status, 200)
+  assert.equal((await api("POST", `/chapters/${linkedDocumentOtherChapter.id}/documents`, {
+    documentId: linkedBackupDocument.id, position: "start",
+  })).status, 200)
   const db = new DatabaseSync(dbPath)
   try {
     db.prepare("INSERT INTO word_snapshots(date,words,ai_tokens) VALUES ('2000-01-01',12,3)").run()
@@ -69,6 +87,11 @@ export async function checkBackups({ call, api, dbPath, novelId, chapter, qaVolu
     assert.equal(manifest.rows.providers.find(row => row.id === provider.id).api_key, "")
     assert.equal(manifest.rows.word_snapshots.find(row => row.date === "2000-01-01").words, 12)
     assert.equal(manifest.preferences.global["foreign-key"], undefined)
+    assert.deepEqual(
+      manifest.rows.documents.map(row => row.id).sort(),
+      [standaloneBackupDocument.id, linkedBackupDocument.id].sort(),
+      "A full backup must include standalone and linked documents",
+    )
 
     const password = "fixture-backup-password"
     const encrypted = await exportFile({ scope: "all", password, preferences })
@@ -83,6 +106,11 @@ export async function checkBackups({ call, api, dbPath, novelId, chapter, qaVolu
     const selectedFile = await exportFile({ scope: "books", novelIds: [novelId, other.id], preferences })
     const selectedManifest = decode(selectedFile)
     for (const table of ["providers", "app_settings", "word_snapshots"]) assert.deepEqual(selectedManifest.rows[table], [])
+    assert.deepEqual(
+      selectedManifest.rows.documents.map(row => row.id),
+      [linkedBackupDocument.id],
+      "A book backup carries linked documents once, but not unrelated standalone documents",
+    )
     const selectedPreview = await importFile(selectedFile)
     assert.equal(selectedPreview.status, 200, JSON.stringify(selectedPreview.data))
     assert.equal(selectedPreview.data.books.length, 2)
@@ -100,6 +128,23 @@ export async function checkBackups({ call, api, dbPath, novelId, chapter, qaVolu
     const copyTree = (await api("GET", `/novels/${copyId}/tree`)).data
     const copyChapter = [...copyTree.looseChapters, ...copyTree.volumes.flatMap(volume => volume.chapters)].find(item => item.title === chapter.title)
     assert.notEqual(copyChapter.id, chapter.id)
+    const copyDocumentChapter = [...copyTree.looseChapters, ...copyTree.volumes.flatMap(volume => volume.chapters)]
+      .find(item => item.title === linkedDocumentChapter.title)
+    assert.notEqual(copyDocumentChapter.id, linkedDocumentChapter.id)
+    const copyDocumentList = (await api("GET", "/documents")).data.items
+      .filter(item => item.title === linkedBackupDocument.title && item.id !== linkedBackupDocument.id)
+    assert.equal(copyDocumentList.length, 1, "Copying a book should copy its linked document exactly once")
+    const copyDocument = copyDocumentList[0]
+    assert.notEqual(copyDocument.id, linkedBackupDocument.id)
+    assert.equal(copyDocument.embedCount, 1, "The copied document should point only to the selected book")
+    assert.ok(copyDocumentChapter.content.includes(`data-document-id="${copyDocument.id}"`), "Copied chapter must point at the remapped document ID")
+    assert.ok((await api("GET", `/chapters/${linkedDocumentChapter.id}`)).data.content.includes(`data-document-id="${linkedBackupDocument.id}"`),
+      "Copying must not rewire the source book")
+    assert.equal((await api("PATCH", `/documents/${copyDocument.id}`, { content: "<p>Copied document revision.</p>" })).status, 200)
+    const copiedDocumentChapterAfterEdit = await api("GET", `/chapters/${copyDocumentChapter.id}`)
+    assert.match(copiedDocumentChapterAfterEdit.data.content, /Copied document revision/, "Copied document edits should hydrate the copied chapter")
+    assert.match((await api("GET", `/chapters/${linkedDocumentChapter.id}`)).data.content, /Linked original text/, "Source book keeps its original linked text")
+    assert.equal((await api("GET", `/documents/${linkedBackupDocument.id}`)).data.content, "<p>Linked original text.</p><p>Second paragraph.</p>")
     const copiedVersions = `/chapters/${copyChapter.id}/versions`
     const [copyVersion] = (await api("GET", copiedVersions)).data.items
     assert.notEqual(copyVersion.id, version.data.id)

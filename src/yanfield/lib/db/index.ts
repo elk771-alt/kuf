@@ -755,6 +755,20 @@ const MIGRATIONS: ((db: DB) => void)[] = [
       );
     }
   },
+  // v18：跨作品共用的「我的文档」。章节通过 data-document-id 联动，正文以 documents 为准。
+  (db) => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS documents (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL DEFAULT '',
+        content TEXT NOT NULL DEFAULT '',
+        word_count INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_documents_updated ON documents(updated_at DESC);
+    `);
+  },
 ];
 
 

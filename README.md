@@ -11,7 +11,7 @@
 
 [![DSH 版本](https://img.shields.io/badge/DSH-%E2%89%A5%200.3.0--rc.4-4f7864?style=flat-square)](#安装)
 [![构建用 Node](https://img.shields.io/badge/Node-%E2%89%A5%2022.19-4f7864?style=flat-square)](https://nodejs.org)
-![版本](https://img.shields.io/badge/version-1.0.13-a97f2b&style=flat-square)
+![版本](https://img.shields.io/badge/version-1.0.14-a97f2b&style=flat-square)
 [![npm](https://img.shields.io/npm/v/dsh-clio?style=flat-square&color=4f7864)](https://www.npmjs.com/package/dsh-clio)
 [![许可](https://img.shields.io/badge/license-PolyForm%20Noncommercial-a97f2b?style=flat-square)](LICENSE)
 
@@ -20,7 +20,7 @@
 </div>
 
 > [!TIP]
-> **一分钟装好：** ① Harness 左下角 **Plugins** → 添加插件，输入包名 `dsh-clio` 安装；或者下载 [`releases/dsh-clio-1.0.13.tgz`](releases/dsh-clio-1.0.13.tgz) 用 **Add plugin** 选文件；② 完全退出 Harness 再打开；③ 侧栏点「起笔 Clio」。
+> **一分钟装好：** ① Harness 左下角 **Plugins** → 添加插件，输入包名 `dsh-clio` 安装；或者下载 [`releases/dsh-clio-1.0.14.tgz`](releases/dsh-clio-1.0.14.tgz) 用 **Add plugin** 选文件；② 完全退出 Harness 再打开；③ 侧栏点「起笔 Clio」。
 > 图文步骤与常见问题见 [INSTALL.md](INSTALL.md)。不需要命令行，不需要装 Node。
 
 > [!NOTE]
@@ -39,6 +39,7 @@
 界面跟随 DSH 的语言设置（设置 → 通用 → 语言）：DSH 用英文时，侧栏显示 **Clio**，工作台、AI 面板与设置页也全部切换为英文；中文界面保持原样。书稿内容不会被翻译，AI 用你写作的语言回复。
 
 - **写作台**：作品 / 卷 / 章三级结构，三栏布局（目录 · 正文 · AI），自动保存、字数统计、专注模式、排版可调、宣纸 / 夜航双主题。
+- **我的文档**：在「我的文档」里跨作品写作，也可一键插入任意章节。插入后文档与章节里的联动块双向同步；删除章节里的块只断开引用，不会删除文档。文档页同样有 AI 协作：对话、七个写作快捷任务、选区问 AI 和停笔伴写；文档嵌入章节后，AI 写下的修改也会同步到书里。还可以「存到文件」把当前文档写成电脑里的 Markdown 副本；「另存为」提供 Markdown、纯文本和 Word（`.docx`）三种格式，Word 与 WPS 都能继续编辑。文档页带字体、字号、段落样式、对齐、列表等基础排版工具，并可直接打印或经系统打印对话框存为 PDF。
 - **一条流水线**：概览 / 素材场 / 写作 / 校对 / 输出五个入口随时互通，先攒素材再写，或写完再拆回画布。
 - **素材场**：无限画布上摊开灵感、场景、摘录与段落；连顺序线决定正文先后，连关联线表达暗线，拖动分组即收束。
 - **全网搜集素材**：写一个主题，自动拆中英文检索词、搜必应、抓正文、把外语资料译成中文摘要；勾选后直接存进当前作品的素材池，付费内容只留链接与出处。
@@ -49,7 +50,7 @@
 - **AI 改稿，作者做主**：AI 读资料、多步执行，提出正文与资料改动；正文逐段对比（绿色新增、红色删除），你决定保留哪几段，确认后才写进书稿。
 - **文体模板**：小说、影视剧本、短剧、宣传片、论文、公文、公众号、散文八种内置体例；剧本按「场」、论文按「节」、宣传片按「镜头」建骨架，导出按各自排版走。也可以**从零自定义模板**：单元叫法、小节骨架、体例要求与导出排版都由你定，建好后出现在「新建作品 → 文体模板」。
 - **本地优先**：书稿、设定、对话都在本机 SQLite 里；模型走 Harness 已经配好的 DeepSeek，也可以接 Ollama / LM Studio 的本地模型。
-- **本地文件与备份**：作品可导出到自己的文件夹（正文 / 素材 / 整本 / 备份），自动备份与版本可回滚；导出 Markdown、纯文本、Fountain 剧本、Word、Obsidian。
+- **本地文件与备份**：作品可导出到自己的文件夹（正文 / 素材 / 整本 / 备份），独立文档存到同一根目录下的 `文档/`；自动备份与版本可回滚；导出 Markdown、纯文本、Fountain 剧本、Word、Obsidian。
 
 ## 安装
 
@@ -140,7 +141,7 @@
 
 - 书稿默认在 `$DSH_HOME/yanfield/yanfield.db`（含 `-wal` / `-shm` 附属文件）。`设置 → 数据` 会显示实际路径并能一键打开所在文件夹。
 - 用环境变量 `YANFIELD_DB_PATH` 可指定数据库文件。若 profile 的 `cordis.patch.yml` 配置了插件的 `dataDir`，优先使用该目录里的 `yanfield.db`。
-- 在 **设置 → 数据 → 导出备份** 下载 `.yanfield` 文件。可以选择作品，备份正文、设定、资料和 AI 历史，也可以整库备份，额外带走全局设置、预设、模型服务配置和统计。
+- 在 **设置 → 数据 → 导出备份** 下载 `.yanfield` 文件。可以选择作品，备份正文、设定、资料和 AI 历史，并带上该作品实际引用的文档；整库备份还会包含所有独立文档，以及全局设置、预设、模型服务配置和统计。
 - 在 **导入备份** 预览文件并导入作品副本。只有整库备份可用来 **恢复整库**，恢复前起笔会在数据目录保存一份 `yanfield-before-restore-*.db`。需要回退时，退出 Harness，再用该快照替换当前数据库文件，并移走当前库的同名 `-wal` 和 `-shm` 文件。
 - 整库导出默认省略模型服务 API Key。请勾选 **加密备份并包含模型服务 API Key** 来迁移起笔保存的密钥。Harness 管理的账号与凭据需要在目标环境分别配置。
 - 数据库结构升级前，起笔会在同一目录创建整库快照。备份失败时会停止升级。升级成功后保留最近三份自动升级备份。

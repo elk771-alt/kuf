@@ -173,7 +173,7 @@ ${body}</main><script>window.addEventListener("load", () => setTimeout(() => win
         <header className="space-y-1">
           <h1 className="text-xl font-semibold text-ink">{tr("输出")}</h1>
           <p className="text-[13px] leading-6 text-ink-3">
-            {tr("电子稿先从这里出：Markdown / 纯文本 / Fountain 剧本，或者直接打印成 PDF。格式化电子书（EPUB、docx）在下一期。")}
+            {tr("电子稿先从这里出：Markdown / 纯文本 / Fountain 剧本 / Word 文档，或者直接打印成 PDF。EPUB 在下一期。")}
           </p>
         </header>
 

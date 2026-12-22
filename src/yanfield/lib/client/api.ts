@@ -202,6 +202,45 @@ export function streamAiTask(req: AiTaskRequest, handlers: StreamHandlers): Prom
   }).then((res) => consumeSse(res, handlers));
 }
 
+/** 独立文档的 AI 协作：对话与快捷任务都以文档正文为上下文，返回同样的 SSE 事件。 */
+export interface DocumentAiRequest {
+  mode?: "chat" | "continue" | "expand" | "polish" | "deai" | "diagnose" | "plot" | "outline";
+  instruction: string;
+  documentText?: string;
+  documentTitle?: string;
+  selection?: string;
+  history?: { role: "user" | "assistant"; content: string }[];
+}
+
+export function streamDocumentAi(documentId: string, req: DocumentAiRequest, handlers: StreamHandlers): Promise<void> {
+  return fetch(apiUrl(`/api/documents/${encodeURIComponent(documentId)}/ai`), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...req, locale: getClioLocale() }),
+    signal: handlers.signal,
+  }).then((res) => consumeSse(res, handlers));
+}
+
+/** 独立文档的行内伴写：非流式返回一段可直接插入的续写。 */
+export async function requestDocumentCompletion(
+  documentId: string,
+  req: { tail: string; maxChars?: number; style?: string; customStyle?: string },
+  signal?: AbortSignal,
+): Promise<CompletionResult> {
+  const res = await fetch(apiUrl(`/api/documents/${encodeURIComponent(documentId)}/ai/complete`), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...req, locale: getClioLocale() }),
+    signal,
+  });
+  const data = await parseResponse<{ text?: unknown; provider?: unknown; model?: unknown }>(res);
+  return {
+    text: typeof data?.text === "string" ? data.text.trim() : "",
+    provider: typeof data?.provider === "string" ? data.provider : "",
+    model: typeof data?.model === "string" ? data.model : "",
+  };
+}
+
 /** 伴写：按资料与指令生成正文（SSE：meta / delta / done） */
 export function streamCompose(
   req: {

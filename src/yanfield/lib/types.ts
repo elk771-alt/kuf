@@ -1117,6 +1117,19 @@ export interface MaterialSearchDetail extends MaterialSearch {
   items: MaterialSearchItem[];
 }
 
+/** 独立于作品的文档；插入章节后仍以这里为唯一源。 */
+export interface DocumentFile {
+  id: ID;
+  title: string;
+  content: string;
+  wordCount: number;
+  embedCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type DocumentListItem = Omit<DocumentFile, "content"> & { preview: string };
+
 /** 检索流式事件（与 SSE 一一对应）。 */
 export type MaterialSearchEvent =
   | { type: "status"; text: string }
@@ -1124,4 +1137,3 @@ export type MaterialSearchEvent =
   | { type: "item"; item: MaterialSearchItem }
   | { type: "done"; searchId: string; summary: string; saved?: number }
   | { type: "error"; message: string };
-

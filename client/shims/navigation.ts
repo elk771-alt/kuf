@@ -61,8 +61,8 @@ export function useSearchParams(): URLSearchParams {
   return new URLSearchParams(query)
 }
 
-export function useParams<T extends Record<string, string> = Record<string, string>>(): T {
-  const pathname = usePathname()
+export function readParams<T extends Record<string, string> = Record<string, string>>(pathname: string): T {
+  const document = pathname.match(/^\/documents\/([^/]+)/)
   const editor = pathname.match(/^\/editor\/([^/]+)/)
   const novel = pathname.match(/^\/novel\/([^/]+)/)
   const mindmap = pathname.match(/^\/mindmap\/([^/]+)/)
@@ -71,8 +71,12 @@ export function useParams<T extends Record<string, string> = Record<string, stri
   const output = pathname.match(/^\/export\/([^/]+)/)
   const gather = pathname.match(/^\/gather\/([^/]+)/)
   const fragments = pathname.match(/^\/fragments\/([^/]+)/)
-  const id = decodeURIComponent(editor?.[1] || canvas?.[1] || mindmap?.[1] || fragments?.[1] || review?.[1] || output?.[1] || gather?.[1] || novel?.[1] || "")
+  const id = decodeURIComponent(document?.[1] || editor?.[1] || canvas?.[1] || mindmap?.[1] || fragments?.[1] || review?.[1] || output?.[1] || gather?.[1] || novel?.[1] || "")
   return (id ? { novelId: id, id } : {}) as T
+}
+
+export function useParams<T extends Record<string, string> = Record<string, string>>(): T {
+  return readParams<T>(usePathname())
 }
 
 export function useRouter() {

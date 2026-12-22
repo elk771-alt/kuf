@@ -6,7 +6,7 @@
  */
 import * as React from "react";
 import Link from "next/link";
-import { Boxes, Printer, ScanText, Search } from "lucide-react";
+import { Boxes, FileText, Printer, ScanText, Search } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { novelBackTarget } from "@/lib/app-nav";
 import { GITHUB_URL } from "@/components/landing/constants";
@@ -29,10 +29,11 @@ import { IconButton, Tooltip } from "@/components/ui/kit";
 import { useT } from "@/lib/i18n";
 import { LinkPendingIcon } from "@/components/ui/LinkPendingIcon";
 
-export type AppShellActive = "library" | "overview" | "outline" | "bible" | "archives" | "editor" | "canvas" | "gather" | "review" | "export" | "settings";
+export type AppShellActive = "library" | "documents" | "overview" | "outline" | "bible" | "archives" | "editor" | "canvas" | "gather" | "review" | "export" | "settings";
 
 const RAIL_ITEMS = [
   { key: "library", href: "/library", label: "书架", icon: Library },
+  { key: "documents", href: "/documents", label: "文档", icon: FileText },
   { key: "settings", href: "/settings", label: "设置", icon: Settings },
 ] as const;
 
@@ -109,7 +110,9 @@ export function AppShell({
         <div className="flex flex-1 flex-col items-center gap-1.5">
           {RAIL_ITEMS.map((item) => {
             const isActive =
-              item.key === "library" ? pathname.startsWith("/library") || pathname.startsWith("/novel") || pathname.startsWith("/editor") : pathname === item.href;
+              item.key === "library" ? pathname.startsWith("/library") || pathname.startsWith("/novel") || pathname.startsWith("/editor")
+                : item.key === "documents" ? pathname.startsWith("/documents")
+                  : pathname === item.href;
             // 作品内页面时，书架高亮但点击仍回书架
             const icon = <item.icon className="size-[18px]" />;
             const itemClass = cn(
@@ -164,6 +167,9 @@ export function AppShell({
           </IconButton>
           <Link href="/library" aria-label={tr("书架")} className="flex size-8 items-center justify-center rounded-md text-ink-2 hover:bg-surface-2">
             <Library className="size-4" />
+          </Link>
+          <Link href="/documents" aria-label={tr("文档")} className="flex size-8 items-center justify-center rounded-md text-ink-2 hover:bg-surface-2">
+            <FileText className="size-4" />
           </Link>
           <button
             type="button"
